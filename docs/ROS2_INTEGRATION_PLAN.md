@@ -1854,6 +1854,59 @@ cut uses the `persist` parameter from the node instead.
 
 ---
 
+## 13.1 Review hardening (2026-12-06)
+
+An independent adversarial review (`nvidia/z-ai/glm-5.3-flash`) produced
+2 HIGH, 6 MEDIUM, and 10 LOW findings. Every finding was verified against the
+code before fixing; there were no refuted findings.
+
+- **F1 HIGH — quick deadline**: `quick_timeout_s` was stored but unused. Quick
+  jobs now run under `asyncio.wait_for(..., timeout=quick_timeout_s)` and publish
+  `research.failed` with `TIMEOUTERROR` on expiry.
+- **F2 HIGH — submit TOCTOU**: duplicate and per-user checks read state before
+  the classification await. Both are re-checked after the await and before the
+  job is enqueued; concurrent duplicate/per-user tests pin the behaviour.
+- **F3 MEDIUM — unbounded jobs / dead TTL**: terminal `_jobs` and
+  `_status_cache` entries are lazily evicted after `request_ttl_s`.
+- **F4 MEDIUM — cross-thread status read**: node status queries now marshal
+  through `manager.status_async` on the asyncio loop.
+- **F5 MEDIUM — unauthenticated notify injection**: PyRIDE now requires
+  `AsyncNotificationManager.expect(request_id, notify)` before delivery; the
+  stored spec selects channel/target and unsolicited `NodeStatus` notify blocks
+  are ignored. `research_request` registers the expectation before publishing.
+  Residual limitation: an attacker that knows an outstanding request id could
+  spoof notification content, but not channel/target; full content signing was
+  deferred.
+- **F6 MEDIUM — dedupe before delivery**: failed sends remove the dedupe mark in
+  both the manager and the OTP path, so a redelivered terminal/envelope can retry.
+- **F7 MEDIUM — raw alias outranked mapping**: mapped `DiscordUserMap` targets
+  are resolved first; the raw alias is only a fallback.
+- **F8 MEDIUM — anonymous cap collapse**: an absent client identity no longer
+  consumes a shared per-user slot.
+- **F9 LOW — ack before enqueue**: the queue slot is reserved before the
+  `research.accepted` payload is published.
+- **F10 LOW — no-op ternary**: simplified to `path_override=job.mode`.
+- **F11 LOW — duplicate cancel publish**: `cancel()` is pure; the node's
+  future-result path owns publication.
+- **F12 LOW — phantom type**: `research.error` removed from the PyRIDE client.
+- **F13 LOW — quick persisted mismatch**: `quick` is rejected from
+  `persist_paths` at startup, keeping the policy single-sourced.
+- **F14 LOW — dropped options/deadline**: documented as reserved protocol fields
+  and removed from the PyRIDE request surface.
+- **F15 LOW — progress phase throttle**: `phase()` now honours
+  `progress_interval_s`.
+- **F16 LOW — cancellation opt-in**: `research_request` accepts
+  `notify_on_cancel` and forwards it.
+- **F17 LOW — dropped session delivery**: a failed listener enqueue is logged.
+- **F18 LOW — unbounded shutdown join**: the Discord bot thread join is bounded
+  at 5 s.
+
+Validation: `deep_research_ros` 31 tests, PyRIDE 298 tests, compileall, colcon
+build, and a runtime quick/deep smoke with a persisted deep report and no quick
+library row.
+
+---
+
 ## 14. File-change map
 
 | Repo / file | Change |

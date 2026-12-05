@@ -1100,16 +1100,29 @@ and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
   block plus a `notification` block (`service`, `id`, `status`, `title`,
   `summary`, `link`); quick terminal payloads carry `answer_markdown`.
 - **Job manager**: pre-classifies `auto`, enforces `max_concurrent_jobs`,
-  `max_jobs_per_user`, and `max_queue`, runs jobs on a background asyncio loop,
-  and keeps publishing on the ROS executor thread. Jobs are in memory; a node
-  restart drops in-flight jobs (deep checkpoints still exist on disk).
+  `max_jobs_per_user` (skipped when no client identity exists), and `max_queue`,
+  runs jobs on a background asyncio loop, and keeps publishing on the ROS
+  executor thread. Idempotency and per-user reservations are re-checked after
+  the classification await before the job is enqueued. `quick_timeout_s` is
+  enforced per quick job; sophisticated work uses the optional `job_timeout_s`.
+  Terminal jobs/status payloads are lazily evicted after `request_ttl_s`.
+  `status` queries are marshalled through the loop (`status_async`) rather than
+  read from the executor thread. Jobs are in memory; a node restart drops
+  in-flight jobs (deep checkpoints still exist on disk).
 - **Notifications are channel-agnostic**: PyRIDE's `scripts/async_notify.py`
   (`NotificationRequest` + `AsyncNotificationManager`) and
   `scripts/notify_channels.py` (Discord DM/channel, speech, webhook, log) deliver
   terminal notifications after a Discord session may have been evicted. The
   manager is registered in `Mind.__init__` with `interests=None`; it survives
   session eviction. Do NOT put research-specific delivery logic in the agent or
-  the node.
+  the node. `research_request` calls `AsyncNotificationManager.expect(
+  request_id, notify)` before publishing; unsolicited `notify` blocks in a
+  `NodeStatus` are ignored and the stored spec selects channel/target. This
+  closes the arbitrary-channel/webhook injection path on the unauthenticated
+  ROS topic. Other long-running services must call `expect` before starting
+  work and keep a stable request id. Dedupe marks are removed after a failed
+  send so a redelivered terminal payload can retry. `options`/`deadline_s` are
+  reserved protocol fields, not live config overrides.
 - **OTP consolidation**: the verified guard envelope path in
   `nodemsg_manager` still owns HMAC verification, expiry, dedupe, and trusted
   source checks; only after verification does it call
