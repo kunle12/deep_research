@@ -367,6 +367,10 @@ class Report(BaseModel):
     # For library archival
     created_at: datetime | None = None
     query: str = ""
+    # Library archival metadata: None when persistence was skipped or failed.
+    # `persisted=True` means the report row and artifact are in the library.
+    artifact_id: str | None = None
+    persisted: bool | None = None
 
 
 class QueryPlan(str, Enum):

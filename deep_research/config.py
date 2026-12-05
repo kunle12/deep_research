@@ -606,6 +606,48 @@ class PDLConfig(BaseModel):
     archive_timeout_s: float = 120.0
 
 
+class Ros2IntegrationConfig(BaseModel):
+    """ROS 2 deep-research node settings.
+
+    The web UI and CLI ignore this block; the `deep_research_ros` node reads it
+    (or uses its ROS parameters as overrides). Defaults are safe for a local
+    single-user deployment.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    node_id: str = "deep_research"
+    config_path: str = "config.yaml"
+    # Base URL of the library web UI. Keep the path prefix (e.g. /research) but
+    # no trailing slash; the template appends the hash route.
+    public_base_url: str = "http://127.0.0.1:8080"
+    report_url_template: str = "{base}/#/report/{run_id}"
+    max_concurrent_jobs: int = 2
+    max_jobs_per_user: int = 1
+    max_queue: int = 32
+    quick_timeout_s: int = 180
+    # 0 = no hard deadline; deep research can legitimately run for hours.
+    job_timeout_s: int = 0
+    # 0 = do not publish progress NodeStatus messages (Discord default).
+    progress_interval_s: float = 0.0
+    request_ttl_s: int = 3600
+    auto_mode: bool = True
+    # Paths that archive to the personal library. `quick`/`unclear` are omitted
+    # on purpose: quick research returns the answer inline without a record.
+    persist_paths: list[str] = Field(
+        default_factory=lambda: ["deep", "academic", "applied", "url_source"]
+    )
+
+
+class IntegrationConfig(BaseModel):
+    """Optional external-integration settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ros2: Ros2IntegrationConfig = Field(default_factory=Ros2IntegrationConfig)
+
+
 class AgentTopConfig(BaseModel):
     """Top-level config.yaml schema."""
 
@@ -626,6 +668,7 @@ class AgentTopConfig(BaseModel):
     url_source: UrlSourceConfig = Field(default_factory=UrlSourceConfig)
     blog_search: BlogSearchConfig = Field(default_factory=BlogSearchConfig)
     pdl: PDLConfig = Field(default_factory=PDLConfig)
+    integration: IntegrationConfig = Field(default_factory=IntegrationConfig)
 
     @model_validator(mode="after")
     def _validate_runtime_budgets(self) -> AgentTopConfig:
@@ -677,6 +720,7 @@ __all__ = [
     "CacheConfig",
     "ClassifierConfig",
     "FetchPageConfig",
+    "IntegrationConfig",
     "LLMConfig",
     "LLMRole",
     "OutputConfig",
@@ -684,6 +728,7 @@ __all__ = [
     "PDLConfig",
     "PdfVisionConfig",
     "RedditConfig",
+    "Ros2IntegrationConfig",
     "ScholarConfig",
     "ScholarSearXNGConfig",
     "ScholarSerperConfig",

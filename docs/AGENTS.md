@@ -10,7 +10,7 @@ changes.
 
 - **Language**: Python 3.11–3.13, async-first, `uv` package manager
 - **Orchestration**: raw `asyncio` — no LangGraph/LangChain/AutoGen
-- **Entrypoint**: `await run_research(query, config) -> Report` in `agent.py`
+- **Entrypoint**: `await run_research(query, config, *, persist=None) -> Report` in `agent.py`
 - **CLI**: thin typer shell in `cli/app.py`
 - **Config**: strict pydantic `AgentTopConfig` loaded from `config.yaml` at startup
 
@@ -1068,6 +1068,70 @@ Design: `docs/MULTI_USER_PLAN.md`; log: `docs/MULTI_USER_IMPLEMENTATION_LOG.md`.
 - `AccountStore` follows the same single-connection + `_serialized` op-lock
   discipline as `sqlite_backend.py` (see Concurrency Safety Patterns); never
   call a public serialized method from another one.
+
+## ROS 2 Integration Pattern (`ros2_ws/src/deep_research_ros` + PyRIDE)
+
+The ROS bridge is a **separate ament_python package**, not part of the
+`deep_research` Python package. It depends on the standalone agent at runtime
+and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
+
+- **Entrypoint**: `await run_research(query, config, *, persist=True, ...)`.
+  `persist=False` is the quick path: it returns the answer markdown and
+  citations but skips the writer/archive/glossary/tagging side effects, so a
+  quick answer never enters the personal digital library. `persist=True` keeps
+  the classic archival behaviour. The ROS job manager passes `False` for
+  quick/auto-classified quick work and `True` for deep/academic/applied/
+  url_source work.
+- **`Report.artifact_id` / `Report.persisted`** are set only after a successful
+  archive. The ROS node uses `artifact_id`/`run_id` to build the library link;
+  `persisted=False` means no link should be advertised.
+- **Config**: the optional `integration.ros2` block in `config.example.yaml`
+  (`node_id`, `public_base_url`, `report_url_template`, concurrency/caps,
+  `quick_timeout_s`, `job_timeout_s`, `progress_interval_s`, `request_ttl_s`,
+  `auto_mode`, `persist_paths`). The CLI/web UI ignore it; the node may override
+  it with ROS params. Keep `public_base_url` without a trailing slash and point
+  it at the running web UI service.
+- **Protocol**: versioned JSON envelopes inside `NodeMessage.command` and
+  `NodeStatus.status_text`. `request_id` is the correlation and idempotency key
+  (a duplicate request must not rerun the job). Types: `research.request`,
+  `research.accepted`, `research.progress`, `research.completed`,
+  `research.failed`/`research.rejected`, `research.cancelled`,
+  `research.status`. Sophisticated terminal payloads carry a generic `notify`
+  block plus a `notification` block (`service`, `id`, `status`, `title`,
+  `summary`, `link`); quick terminal payloads carry `answer_markdown`.
+- **Job manager**: pre-classifies `auto`, enforces `max_concurrent_jobs`,
+  `max_jobs_per_user`, and `max_queue`, runs jobs on a background asyncio loop,
+  and keeps publishing on the ROS executor thread. Jobs are in memory; a node
+  restart drops in-flight jobs (deep checkpoints still exist on disk).
+- **Notifications are channel-agnostic**: PyRIDE's `scripts/async_notify.py`
+  (`NotificationRequest` + `AsyncNotificationManager`) and
+  `scripts/notify_channels.py` (Discord DM/channel, speech, webhook, log) deliver
+  terminal notifications after a Discord session may have been evicted. The
+  manager is registered in `Mind.__init__` with `interests=None`; it survives
+  session eviction. Do NOT put research-specific delivery logic in the agent or
+  the node.
+- **OTP consolidation**: the verified guard envelope path in
+  `nodemsg_manager` still owns HMAC verification, expiry, dedupe, and trusted
+  source checks; only after verification does it call
+  `AsyncNotificationManager.dispatch` for `discord_dm`. The direct
+  `DiscordMessenger` path remains as a fallback when no manager is injected.
+  Never log `code`, `text`, summaries, links, or status bodies.
+- **PyRIDE custom clients**: `research_request` publishes a `research.request`,
+  registers for `NodeStatus`, stores the quick answer or the accepted
+  acknowledgement, and completes. It must use the quick timeout as the initial
+  wait for `auto`/quick, not the ack timeout. `research_cancel` is the optional
+  cancellation client.
+- **Intention routing**: `scripts/intentions.json` is a generic registry
+  (`name`, `description`, `examples`, `action`, `parameters`, `bind`,
+  `fallback`). `resolve_intention` is the reusable LLM resolver; it stores
+  `INTENT_NAME`, `INTENT_ARGS`, `INTENT_CONFIDENCE`, `INTENT_REASON`,
+  `INTENT_MATCHED`, flattened `INTENT_ARG_<UPPER>`, and the intent `bind` keys.
+  `dispatch_intention` plays the resolved action through `ActivityManager`.
+  Keep the producer (resolver) and consumer (compare) in **separate Actions**.
+- **Verification**: run `uv run pytest` in `deep_research`; run
+  `python3 -m pytest tests -q` and `python3 -m compileall -q scripts` in
+  `pyride`; run the ROS package tests with the ROS env sourced and `deep_research`
+  on `PYTHONPATH`; `colcon build --packages-select deep_research_ros`.
 
 ## Cache TTL Clock
 

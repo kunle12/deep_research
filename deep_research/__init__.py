@@ -16,7 +16,13 @@ if _venv_site and _venv_site in sys.path:
     sys.path.insert(0, sys.path.pop(sys.path.index(_venv_site)))
 
 from deep_research.agent import run_research  # noqa: E402  (imports after sys.path fixup)
-from deep_research.config import AgentTopConfig, BlogSearchConfig, PDLConfig  # noqa: E402
+from deep_research.config import (  # noqa: E402
+    AgentTopConfig,
+    BlogSearchConfig,
+    IntegrationConfig,
+    PDLConfig,
+    Ros2IntegrationConfig,
+)
 from deep_research.library.writer import LibraryWriter, NullLibraryWriter  # noqa: E402
 from deep_research.state import (  # noqa: E402
     Citation,
@@ -43,6 +49,7 @@ __all__ = [
     "ClassifiedQuery",
     "Critique",
     "EvidenceItem",
+    "IntegrationConfig",
     "LibraryWriter",
     "NullLibraryWriter",
     "PDLConfig",
@@ -52,6 +59,7 @@ __all__ = [
     "Report",
     "ResearchPlan",
     "ResearchState",
+    "Ros2IntegrationConfig",
     "SourceAnalysis",
     "SubQuestion",
     "ToolName",

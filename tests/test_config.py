@@ -53,9 +53,12 @@ def test_force_path_enum_values() -> None:
 
     cfg = AgentTopConfig()
     assert cfg.agent.classifier.force_path is None
-    assert AgentTopConfig.model_validate(
-        {"agent": {"classifier": {"force_path": "applied"}}}
-    ).agent.classifier.force_path == "applied"
+    assert (
+        AgentTopConfig.model_validate(
+            {"agent": {"classifier": {"force_path": "applied"}}}
+        ).agent.classifier.force_path
+        == "applied"
+    )
     with pytest.raises(ValidationError):
         AgentTopConfig.model_validate({"agent": {"classifier": {"force_path": "bogus_path"}}})
 
@@ -103,9 +106,7 @@ def test_secondary_llm_yaml_loading(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_secondary_llm_disabled_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     _clear_secondary_env(monkeypatch)
-    cfg = AgentTopConfig.model_validate(
-        {"llm": {"secondary": {"enabled": False, "model": "x"}}}
-    )
+    cfg = AgentTopConfig.model_validate({"llm": {"secondary": {"enabled": False, "model": "x"}}})
     assert cfg.llm.secondary is not None
     assert cfg.llm.secondary.enabled is False
     assert cfg.llm.secondary_enabled is False
@@ -127,9 +128,43 @@ def test_secondary_llm_roles_validated() -> None:
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        AgentTopConfig.model_validate(
-            {"llm": {"secondary": {"roles": ["not_a_role"]}}}
-        )
+        AgentTopConfig.model_validate({"llm": {"secondary": {"roles": ["not_a_role"]}}})
+
+
+def test_ros2_integration_defaults() -> None:
+    cfg = AgentTopConfig()
+    assert cfg.integration.ros2.node_id == "deep_research"
+    assert cfg.integration.ros2.report_url_template == "{base}/#/report/{run_id}"
+    assert cfg.integration.ros2.persist_paths == [
+        "deep",
+        "academic",
+        "applied",
+        "url_source",
+    ]
+
+
+def test_ros2_integration_yaml_loading() -> None:
+    cfg = AgentTopConfig.model_validate(
+        {
+            "integration": {
+                "ros2": {
+                    "node_id": "research_node",
+                    "public_base_url": "http://robot:8080/research",
+                    "max_concurrent_jobs": 3,
+                }
+            }
+        }
+    )
+    assert cfg.integration.ros2.node_id == "research_node"
+    assert cfg.integration.ros2.public_base_url == "http://robot:8080/research"
+    assert cfg.integration.ros2.max_concurrent_jobs == 3
+
+
+def test_ros2_integration_extra_fields_rejected() -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        AgentTopConfig.model_validate({"integration": {"ros2": {"unsupported_key": True}}})
 
 
 def _clear_secondary_env(monkeypatch: pytest.MonkeyPatch) -> None:

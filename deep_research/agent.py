@@ -39,17 +39,24 @@ async def run_research(
     path_override: PathOverride | None = None,
     progress: ProgressReporter | None = None,
     run_id: str = "",
+    persist: bool | None = None,
 ) -> Report:
     """Top-level public entrypoint.
 
     `path_override` takes precedence over both classifier and URL detection.
     `progress` — when provided, the agent calls phase/step as it moves through routing.
+    `persist` — controls personal-library archival. `None` keeps the historical
+    behaviour (archive every path when `pdl.enabled`); `False` skips the writer,
+    report row, glossary, auto-tagging, and cited-PDF archival entirely. The ROS 2
+    integration passes `persist=False` for quick research so the answer is returned
+    without a library record.
     """
     reporter: ProgressReporter = ensure_reporter(progress)
 
-    # LibraryWriter setup (optional, based on config)
+    # LibraryWriter setup (optional, based on config). `persist=False` is a hard
+    # opt-out: no backend is opened and no placeholder report row is created.
     writer: LibraryWriter | NullLibraryWriter | None = None
-    if config.pdl.enabled:
+    if config.pdl.enabled and persist is not False:
         backend = None
         try:
             from deep_research.library.storage import get_backend
@@ -147,8 +154,9 @@ async def run_research(
                 except Exception:
                     logger.warning("cited-arxiv-pdf archiving failed", exc_info=True)
 
-            # P10.6: dedicated glossary extraction from report text
-            if report.markdown:
+            # P10.6: dedicated glossary extraction from report text. Skip when
+            # persistence is disabled: there is no library to store the terms in.
+            if report.markdown and writer is not None:
                 try:
                     post = router.resolve(LLMRole.POST)
                     glossary_entries = await extract_glossary_from_report(
@@ -168,6 +176,12 @@ async def run_research(
                     )
 
             artifact_id = await _archive_report(report, writer, run_id)
+            if persist is False:
+                # Explicit opt-out: a library record was intentionally not made.
+                report.persisted = False
+            elif writer and isinstance(writer, LibraryWriter) and run_id:
+                report.artifact_id = artifact_id
+                report.persisted = artifact_id is not None
             if artifact_id is None and writer and isinstance(writer, LibraryWriter) and run_id:
                 # archive_report failed — don't leave a placeholder report row
                 # (or run-scoped rows) that would misrepresent a broken run.

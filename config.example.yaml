@@ -270,3 +270,22 @@ pdl:
       username_env: "DEEP_RESEARCH_SMTP_USER"
       password_env: "DEEP_RESEARCH_SMTP_PASSWORD"
       from_address: ""
+
+# Optional ROS 2 integration settings for the `deep_research_ros` node. The web
+# UI and CLI ignore this block. The node may override these with ROS params.
+integration:
+  ros2:
+    enabled: true
+    node_id: "deep_research"
+    config_path: "config.yaml"
+    public_base_url: "http://127.0.0.1:8080"   # no trailing slash
+    report_url_template: "{base}/#/report/{run_id}"
+    max_concurrent_jobs: 2
+    max_jobs_per_user: 1
+    max_queue: 32
+    quick_timeout_s: 180
+    job_timeout_s: 0                          # 0 = no hard deadline
+    progress_interval_s: 0.0                  # 0 = no progress NodeStatus
+    request_ttl_s: 3600
+    auto_mode: true
+    persist_paths: ["deep", "academic", "applied", "url_source"]

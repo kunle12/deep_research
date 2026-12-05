@@ -109,3 +109,31 @@ class TestReportShapes:
         # Always produces a non-empty string
         assert rendered
         assert "Quick Answer" in rendered or "quick" in rendered.lower() or "Could not" in rendered
+
+
+class TestPersistencePolicy:
+    @pytest.mark.asyncio
+    async def test_quick_persist_false_skips_library(
+        self, no_llm_config: AgentTopConfig, tmp_path
+    ) -> None:
+        """persist=False must not create the library backend or a report row."""
+        no_llm_config.pdl.enabled = True
+        no_llm_config.pdl.root_dir = str(tmp_path / "library")
+
+        report = await run_research("test", no_llm_config, path_override="quick", persist=False)
+
+        assert report.path == "quick"
+        assert report.persisted is False
+        assert report.artifact_id is None
+        # No library DB (or root) should have been created.
+        assert not (tmp_path / "library" / "index.db").exists()
+
+    @pytest.mark.asyncio
+    async def test_report_persistence_fields_default_none(
+        self, no_llm_config: AgentTopConfig
+    ) -> None:
+        no_llm_config.pdl.enabled = False
+        report = await run_research("test", no_llm_config, path_override="quick")
+        # No pdl backend: fields stay None.
+        assert report.persisted is None
+        assert report.artifact_id is None

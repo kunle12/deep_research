@@ -791,6 +791,27 @@ uv run deep-research --quiet "..." > report.md
 
 ---
 
+## ROS 2 integration
+
+The `ros2_ws/src/deep_research_ros` package bridges this agent to PyRIDE over
+`NodeMessage` / `NodeStatus`. It is a separate ament_python package; it is not
+installed by the `deep_research` Python package.
+
+- Quick research runs with `persist=False`, returns the answer inline, and never
+  creates a personal-library report.
+- Deep/academic/applied/url_source research keeps the existing archival
+  behaviour, acknowledges immediately, and later sends a link to the archived
+  report.
+- Configure the optional `integration.ros2` block (`public_base_url`,
+  `report_url_template`, concurrency caps, `persist_paths`, timeouts). Point
+  `public_base_url` at the running web UI service and keep it without a trailing
+  slash.
+- See `ros2_ws/src/deep_research_ros/README.md` and
+  [`docs/ROS2_INTEGRATION_PLAN.md`](docs/ROS2_INTEGRATION_PLAN.md) for the
+  protocol, deployment, and the PyRIDE client/intention workflow.
+
+---
+
 ## Reference
 
 | File | Purpose |
