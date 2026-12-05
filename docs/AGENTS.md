@@ -1075,13 +1075,13 @@ The ROS bridge is a **separate ament_python package**, not part of the
 `deep_research` Python package. It depends on the standalone agent at runtime
 and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
 
-- **Entrypoint**: `await run_research(query, config, *, persist=True, ...)`.
-  `persist=False` is the quick path: it returns the answer markdown and
-  citations but skips the writer/archive/glossary/tagging side effects, so a
-  quick answer never enters the personal digital library. `persist=True` keeps
-  the classic archival behaviour. The ROS job manager passes `False` for
-  quick/auto-classified quick work and `True` for deep/academic/applied/
-  url_source work.
+- **Entrypoint**: `await run_research(query, config, *, persist=None, ...)`.
+  `persist=None` keeps the historical archive-everything behaviour when
+  `pdl.enabled`; `persist=False` skips the writer/archive/glossary/tagging
+  side effects, so a quick answer never enters the personal digital library;
+  `persist=True` archives. The ROS job manager passes `False` for quick work
+  and `True`/`False` for sophisticated modes based on membership in
+  `integration.ros2.persist_paths` (default deep/academic/applied/url_source).
 - **`Report.artifact_id` / `Report.persisted`** are set only after a successful
   archive. The ROS node uses `artifact_id`/`run_id` to build the library link;
   `persisted=False` means no link should be advertised.
@@ -1090,25 +1090,34 @@ and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
   `quick_timeout_s`, `job_timeout_s`, `progress_interval_s`, `request_ttl_s`,
   `auto_mode`, `persist_paths`). The CLI/web UI ignore it; the node may override
   it with ROS params. Keep `public_base_url` without a trailing slash and point
-  it at the running web UI service.
+  it at the running web UI service. `integration.ros2.enabled: false` makes node
+  startup fail. When the ROS `config_path` parameter is left at `config.yaml`,
+  the block's `config_path` is used as a fallback; an explicit ROS param wins.
 - **Protocol**: versioned JSON envelopes inside `NodeMessage.command` and
   `NodeStatus.status_text`. `request_id` is the correlation and idempotency key
   (a duplicate request must not rerun the job). Types: `research.request`,
   `research.accepted`, `research.progress`, `research.completed`,
   `research.failed`/`research.rejected`, `research.cancelled`,
-  `research.status`. Sophisticated terminal payloads carry a generic `notify`
-  block plus a `notification` block (`service`, `id`, `status`, `title`,
-  `summary`, `link`); quick terminal payloads carry `answer_markdown`.
-- **Job manager**: pre-classifies `auto`, enforces `max_concurrent_jobs`,
-  `max_jobs_per_user` (skipped when no client identity exists), and `max_queue`,
-  runs jobs on a background asyncio loop, and keeps publishing on the ROS
-  executor thread. Idempotency and per-user reservations are re-checked after
-  the classification await before the job is enqueued. `quick_timeout_s` is
-  enforced per quick job; sophisticated work uses the optional `job_timeout_s`.
-  Terminal jobs/status payloads are lazily evicted after `request_ttl_s`.
-  `status` queries are marshalled through the loop (`status_async`) rather than
-  read from the executor thread. Jobs are in memory; a node restart drops
-  in-flight jobs (deep checkpoints still exist on disk).
+  `research.status`. Commands are capped at 64 KiB; `options`, `client`, and
+  `notify` have smaller caps; request ids are stripped/bounded and priority is
+  clamped to 1..127. `research.cancel`/`research.status` enforce the protocol
+  version. Sophisticated terminal payloads carry a generic `notify` block plus a
+  `notification` block (`service`, `id`, `status`, `title`, `summary`, `link`);
+  quick terminal payloads carry `answer_markdown`. Quick failures/cancellations
+  carry no generic notification block.
+- **Job manager**: pre-classifies `auto` under `min(30s, quick_timeout_s)`,
+  enforces `max_concurrent_jobs`, `max_jobs_per_user` (skipped when no client
+  identity exists), and `max_queue`, runs jobs on a background asyncio loop, and
+  keeps publishing on the ROS executor thread. Idempotency and per-user
+  reservations are re-checked after the classification await and `_closed` is
+  re-checked before enqueueing. A quick job's deadline starts at submit and
+  includes classification/queue wait; sophisticated work uses the optional
+  `job_timeout_s`. Terminal jobs/status payloads are TTL-evicted after
+  `request_ttl_s`, terminal `_jobs` are hard-capped at 256, and status entries
+  carry their own expiry. `status` synthesizes queued/running state for quick
+  jobs (progress payloads are not cached) and is marshalled through the loop
+  (`status_async`) rather than read from the executor thread. Jobs are in memory;
+  a node restart drops in-flight jobs (deep checkpoints still exist on disk).
 - **Notifications are channel-agnostic**: PyRIDE's `scripts/async_notify.py`
   (`NotificationRequest` + `AsyncNotificationManager`) and
   `scripts/notify_channels.py` (Discord DM/channel, speech, webhook, log) deliver
@@ -1120,9 +1129,17 @@ and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
   `NodeStatus` are ignored and the stored spec selects channel/target. This
   closes the arbitrary-channel/webhook injection path on the unauthenticated
   ROS topic. Other long-running services must call `expect` before starting
-  work and keep a stable request id. Dedupe marks are removed after a failed
-  send so a redelivered terminal payload can retry. `options`/`deadline_s` are
-  reserved protocol fields, not live config overrides.
+  work and keep a stable request id. The expectation registry is lock-guarded
+  because `expect` runs on session threads while `_expected_for` runs on the ROS
+  callback thread. Dedupe marks are removed after a failed send so a redelivered
+  terminal payload can retry. `research_request` only expects for
+  sophisticated/auto modes, forgets on quick completion/rejection/no-notification
+  failures, has a `_done` guard against late callbacks, and arms its timeout
+  before publish. Notify booleans are normalized (`"false"`/`0`/`"no"` are
+  false). The guard OTP resolver resolves only explicit `DiscordUserMap`
+  targets; a missing mapped member returns `None` instead of falling back to a
+  raw username. `options`/`deadline_s` are reserved protocol fields, not live
+  config overrides.
 - **OTP consolidation**: the verified guard envelope path in
   `nodemsg_manager` still owns HMAC verification, expiry, dedupe, and trusted
   source checks; only after verification does it call

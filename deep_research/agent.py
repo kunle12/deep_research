@@ -379,6 +379,22 @@ async def _dispatch_classified(
             clarifying_questions=list(classified.clarifying_questions),
         )
 
+    if classified.path == QueryPlan.url_source:
+        url = extract_first_url(original_query) or original_query.strip()
+        remainder = (
+            strip_url_from_query(original_query, url) if url != original_query.strip() else ""
+        )
+        return await _dispatch_url_source(
+            url,
+            remainder,
+            router,
+            tools,
+            config,
+            reporter,
+            writer=writer,
+            run_id=run_id,
+        )
+
     _DISPATCH = {
         QueryPlan.quick: quick_search,
         QueryPlan.deep: deep_research,

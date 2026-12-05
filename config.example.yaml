@@ -273,6 +273,8 @@ pdl:
 
 # Optional ROS 2 integration settings for the `deep_research_ros` node. The web
 # UI and CLI ignore this block. The node may override these with ROS params.
+# `enabled: false` makes node startup fail. `config_path` is used as a fallback
+# when the ROS config_path parameter is left at its default "config.yaml".
 integration:
   ros2:
     enabled: true

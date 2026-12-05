@@ -63,6 +63,18 @@ class TestRunResearchRouting:
         assert "requires a URL" in report.markdown
 
     @pytest.mark.asyncio
+    async def test_force_path_url_source_dispatches_url_source(
+        self, no_llm_config: AgentTopConfig
+    ) -> None:
+        no_llm_config.agent.classifier.force_path = "url_source"
+        report = await run_research(
+            "https://arxiv.org/abs/2401.12345 summarize",
+            no_llm_config,
+        )
+        assert report.path in {"url_source", "url_source_with_followup"}
+        assert "arxiv.org/abs/2401.12345" in report.markdown
+
+    @pytest.mark.asyncio
     async def test_url_auto_detection_arxiv(self, no_llm_config: AgentTopConfig) -> None:
         report = await run_research(
             "https://arxiv.org/abs/2401.12345 what are the main findings?",

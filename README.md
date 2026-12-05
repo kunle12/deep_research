@@ -805,7 +805,9 @@ installed by the `deep_research` Python package.
 - Configure the optional `integration.ros2` block (`public_base_url`,
   `report_url_template`, concurrency caps, `persist_paths`, timeouts). Point
   `public_base_url` at the running web UI service and keep it without a trailing
-  slash.
+  slash. `quick_timeout_s` bounds quick work including classification/queue
+  wait; `job_timeout_s` is the optional sophisticated deadline (`0` = none).
+  Protocol `options`/`deadline_s` are reserved, not live overrides.
 - See `ros2_ws/src/deep_research_ros/README.md` and
   [`docs/ROS2_INTEGRATION_PLAN.md`](docs/ROS2_INTEGRATION_PLAN.md) for the
   protocol, deployment, and the PyRIDE client/intention workflow.

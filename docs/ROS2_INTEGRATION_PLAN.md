@@ -228,12 +228,16 @@ last known status rather than starting a second job.
 ```
 
 - `mode`: `auto` | `quick` | `deep` | `academic` | `applied` | `url_source`.
-- `options.persist`: `null` = node policy, `false` = never archive, `true` = archive.
-- `notify` is echoed on completion/failure; the PyRIDE global async notification manager
-  uses it. `channel` names a registered adapter; `target` is channel-specific (Discord
-  user alias, webhook URL, speech target, …). It is
-  ignored for quick results.
-- `deadline_s=0` means “no hard deadline”; deep research can run for hours.
+- `options`: reserved protocol field. The node does not map `options.persist`,
+  `max_iterations`, `max_papers`, or `language` to agent overrides. Persistence is
+  selected by the resolved mode and `integration.ros2.persist_paths`; `quick` is
+  always non-persistent.
+- `notify` is echoed on sophisticated completion/failure. PyRIDE's manager only
+  delivers it when the initiating workflow registered a matching
+  `expect(request_id, notify)`; the stored spec, not the echoed payload, selects
+  channel/target. Quick results carry no notification block.
+- `deadline_s` is reserved. Quick work is bounded by the node's `quick_timeout_s`;
+  sophisticated work uses `job_timeout_s` (`0` = no hard deadline).
 
 ### 5.4 Request: `research.cancel`
 
@@ -601,8 +605,9 @@ publishing.
    with `path="unclear"`, the classifier’s clarifying questions rendered as markdown,
    and `persisted=false` (no library record).
 6. For **sophisticated**: generate `run_id`, publish `research.accepted` immediately,
-   then run `run_research` with `path_override=mode`, `persist=True`, `run_id=run_id`,
-   and a progress reporter; publish `research.completed` with summary + link.
+   then run `run_research` with `path_override=mode`,
+   `persist=mode in persist_paths`, `run_id=run_id`, and a progress reporter;
+   publish `research.completed` with summary + link.
 7. On exception: publish `research.failed`; keep a short error code and message.
 8. On cancel: cancel the task and publish `research.cancelled`.
 9. On optional `job_timeout_s`: `asyncio.wait_for` around the job; timeout → failed.
@@ -682,7 +687,10 @@ The completion payload includes both the research-specific convenience fields an
 ```
 
 The generic blocks are what make the notification layer reusable by any future service;
-the research fields are what the `research_request` custom consumes.
+the research fields are what the `research_request` custom consumes. The echoed
+`notify` block is informational only: PyRIDE ignores unsolicited notification blocks
+and delivers only when the initiating workflow registered the matching request id via
+`AsyncNotificationManager.expect`; the stored spec selects channel/target.
 
 If `persisted=false`, include `answer_markdown` truncated to 4 KiB and an
 `archive_error` warning. This is a last-resort fallback; the normal path is link-only.
@@ -778,12 +786,14 @@ When `persist=False`:
   auto-tagging;
 - still call `reporter.complete()` and return the `Report`.
 
-The node calls `persist=False` only for quick/unclear. Sophisticated paths keep
-`persist=True`/`None`, so their existing archival, glossary, tagging, and cited-PDF
-behaviour is unchanged.
+The node calls `persist=False` for quick/unclear. Sophisticated paths pass
+`persist=mode in integration.ros2.persist_paths` (default deep/academic/applied/
+url_source), so their existing archival, glossary, tagging, and cited-PDF
+behaviour is unchanged unless the operator excludes the mode.
 
-Optional follow-up: add a config knob `pdl.persist_paths` (default all paths) and a CLI
-`--no-library` flag. The first cut only needs the parameter used by the ROS node.
+Implemented: the ROS node owns `integration.ros2.persist_paths` (default deep,
+academic, applied, url_source; `quick` is rejected). A CLI `--no-library` flag is
+not part of this integration.
 
 ### 7.2 Report metadata for linking
 
@@ -1880,7 +1890,8 @@ code before fixing; there were no refuted findings.
 - **F6 MEDIUM — dedupe before delivery**: failed sends remove the dedupe mark in
   both the manager and the OTP path, so a redelivered terminal/envelope can retry.
 - **F7 MEDIUM — raw alias outranked mapping**: mapped `DiscordUserMap` targets
-  are resolved first; the raw alias is only a fallback.
+  are resolved first. *(Superseded 2026-12-06 by §13.2 F1: the raw-alias fallback
+  was removed entirely; unmapped/missing mapped targets return `None`.)*
 - **F8 MEDIUM — anonymous cap collapse**: an absent client identity no longer
   consumes a shared per-user slot.
 - **F9 LOW — ack before enqueue**: the queue slot is reserved before the
@@ -1902,6 +1913,74 @@ code before fixing; there were no refuted findings.
   at 5 s.
 
 Validation: `deep_research_ros` 31 tests, PyRIDE 298 tests, compileall, colcon
+build, and a runtime quick/deep smoke with a persisted deep report and no quick
+library row.
+
+---
+
+## 13.2 Second review hardening (2026-12-06)
+
+A second full adversarial review produced 2 HIGH, 15 MEDIUM, and 9 LOW findings.
+All were verified against the code; none were refuted.
+
+- **F1 HIGH — OTP raw-alias fallback**: `get_user_by_name` now resolves only
+  explicit `DiscordUserMap` targets and returns `None` when a mapped member is
+  absent. A raw alias can no longer match an attacker-controlled username.
+- **F2 HIGH — expectation race**: `AsyncNotificationManager` guards `_expected`
+  and `_seen` with locks; `_expected_for` no longer iterates a live OrderedDict
+  outside a lock.
+- **F3 MEDIUM — status for queued quick jobs**: `status()` synthesizes
+  `research.status` from the live job state and no longer caches progress
+  payloads.
+- **F4 MEDIUM — submit/shutdown race**: `submit()` re-checks `_closed` after the
+  classifier await before enqueueing.
+- **F5 MEDIUM — unbounded terminal jobs**: terminal `_jobs` are hard-capped at
+  256 (oldest completed first) in addition to TTL eviction.
+- **F6 MEDIUM — timeout budget mismatch**: pre-classification is bounded by
+  `min(30s, quick_timeout_s)`; a quick job's deadline starts at submit and
+  includes classification/queue wait. The PyRIDE client adds 5 s headroom.
+- **F7 MEDIUM — stale expectations**: only sophisticated/auto requests register
+  an expectation; quick completion, rejection, and notification-free failures
+  call `forget`.
+- **F8 MEDIUM — late callbacks**: `research_request` has a `_done` guard;
+  late NodeStatus/timeout callbacks cannot double-complete.
+- **F9 MEDIUM — timer armed after publish**: the timer is armed before publish
+  and guarded by `_done`; an inline cached completion cannot leave it running.
+- **F10 MEDIUM — Discord online bool**: `_discord_online` uses the boolean
+  `is_online` property instead of falling back to stale `is_running`.
+- **F11 MEDIUM — Discord length cap**: DM formatting is bounded to 1900 chars.
+- **F12 MEDIUM — numeric Discord IDs inbound**: message routing matches the
+  author id as well as username against `DiscordUserMap`.
+- **F13 MEDIUM — OTP exception retry**: dispatch exceptions remove the
+  `_discord_seen` mark so a redelivered signed envelope can retry.
+- **F14 MEDIUM — archive fallback answer**: the generic manager copies a deep
+  completion's bounded `answer_markdown` fallback into the notification message.
+- **F15 MEDIUM — force_path url_source**: `_dispatch_classified` handles
+  `QueryPlan.url_source` and dispatches the URL path.
+- **F16 MEDIUM — oversize commands**: `parse_request` rejects commands over
+  64 KiB and caps options/client/notify payloads.
+- **F17 MEDIUM — quick failure notifications**: quick failures/cancellations no
+  longer carry generic notify/notification blocks; the waiting workflow handles
+  them.
+- **F18 LOW — registry version**: invalid version values default to 1.
+- **F19 LOW — unused config fields**: the node rejects
+  `integration.ros2.enabled: false` and uses `config_path` as a default-path
+  fallback.
+- **F20 LOW — standalone cache TTL**: status entries carry their own expiry and
+  duplicate rejected/unclear requests return the cached terminal payload.
+- **F21 LOW — cancel/status version**: both parsers enforce the protocol version
+  and bounded request ids.
+- **F22 LOW — missing-manager errors**: node errors use the parsed request id.
+- **F23 LOW — string booleans**: notify flags are normalized in both the custom
+  and the manager (`"false"`, `0`, `"no"` → false).
+- **F24 LOW — dispatcher return**: `dispatch_intention` fails when
+  `play_or_queue_action` returns false.
+- **F25 LOW — request id/priority validation**: request ids are stripped and
+  bounded; parsed priority is clamped to 1..127.
+- **F26 LOW — stale docs**: `persist=None` default and `persist_paths` policy
+  documented.
+
+Validation: `deep_research_ros` 42 tests, PyRIDE 315 tests, compileall, colcon
 build, and a runtime quick/deep smoke with a persisted deep report and no quick
 library row.
 
