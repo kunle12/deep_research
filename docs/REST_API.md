@@ -115,6 +115,8 @@ link that may have leaked.
 |-------|------|-------|
 | `query` | `str` | Required, 1–1000 chars. |
 | `path_override` | `str?` | `"quick"` \| `"deep"` \| `"academic"` \| `"url_source"` \| `"applied"`. |
+| `profile` | `str?` | `"auto"` \| `"general"` \| `"academic"` \| `"applied"` \| `"mixed"`; evidence/source policy override. |
+| `engine` | `str?` | `"legacy"` \| `"verified"`. Verified covers deep/academic; omitted uses `research.engine` (rollout default legacy). |
 | `attach_to_run_id` | `str?` | Attach mode: `query` must be an `http(s)` URL and the target report must exist. |
 | `webhook_url` | `str?` | Optional http(s) URL POSTed when the job completes or fails (see Webhook). |
 
@@ -240,9 +242,16 @@ calls.
 |-------|------|-------|
 | `query` | `str` | Required. |
 | `path_override` | `str?` | `"quick"` \| `"deep"` \| `"academic"` \| `"url_source"` \| `"applied"`. |
+| `profile` | `str?` | `"auto"` \| `"general"` \| `"academic"` \| `"applied"` \| `"mixed"` evidence-profile override. |
+| `engine` | `str?` | `"legacy"` \| `"verified"`; verified covers deep/academic. |
 | `config_path` | `str` | Default `"config.yaml"`; must resolve inside the working directory. |
 
-Response `ResearchResponse`: `{markdown, path, citations: [], iterations}`.
+Response `ResearchResponse`: `{markdown, path, citations, iterations, profile, engine, verification_status, verified_claim_count, unsupported_claim_count, coverage, manifest}`.
+`verification_status` is `not_applied` for legacy reports; verified reports
+expose `supported`/`partially_verified`/`unsupported`/`insufficient`. The
+manifest is a redacted reproducibility record (models per role, prompt hashes,
+provider availability, token/tool/time usage, source count). Coverage and
+verification fields are additive; existing clients can ignore them.
 
 Errors: `400` if `config_path` escapes the allowed directory, `500` on internal
 failure, `504` if the request exceeds the 10-minute hard timeout.

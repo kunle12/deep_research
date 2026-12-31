@@ -8,6 +8,8 @@ llm:
   vision_model: "qwen3.5-122b"            # same model serves vision; route via content blocks
   max_context_tokens: 131072
   timeout_s: 240
+  max_concurrent_requests: 2      # process-wide in-flight LLM cap; 1 = sequential
+  max_retries: 2                  # SDK retries on the primary endpoint
   # Optional secondary (typically text-only) LLM for reasoning tasks.
   # By default the single endpoint above serves everything. When this block is
   # present AND enabled, text-role calls (planner, researcher, critic, writer,
@@ -78,6 +80,7 @@ search:
 
 browser:
   enabled: true
+  allow_navigation: false         # fail-closed default; opt in only for trusted networks
   mcp_command: "npx"
   mcp_args: ["-y", "@playwright/mcp@latest", "--headless", "--browser", "chromium"]
   transport: "stdio"
@@ -129,11 +132,14 @@ pdf_vision:
   max_dim: 1024                   # longest side in px after downscale
   jpeg_quality: 80
   text_extract_first: true        # also run text extraction alongside vision
+  allowed_pdf_roots: []           # explicit roots; cache/library roots are added automatically
+  max_pdf_bytes: 52428800
+  max_render_pages: 50
 
 fetch_page:
   enabled: true
   cache_dir: "./.cache/pages"
-  cache_ttl_hours: 168
+  cache_ttl_hours: 24             # fresh bypass via fetch_page fresh=true; avoid stale news
   user_agent: "DeepResearchBot/0.1 (+https://example.com)"
   request_timeout_s: 30
   min_content_chars_for_browser_fallback: 500
@@ -153,6 +159,42 @@ fetch_page:
 
 cache:
   diskcache_dir: "./.cache/misc"
+
+# Verified research engine, profiles, planning/recon, budgets, and concurrency.
+# `engine: legacy` is the rollout default until live canary gates are recorded;
+# set `engine: verified` explicitly (or --engine verified) for deep/academic.
+# `profile: auto` resolves deep→general, academic→academic, applied→applied.
+research:
+  profile: "auto"                 # auto|general|academic|applied|mixed
+  engine: "legacy"                # legacy|verified
+  max_parallel_subagents: 2       # per-run delegated research workers; 1 = sequential
+  planning_enabled: true
+  recon_enabled: true             # bounded search-only reconnaissance (deep/academic)
+  recon_budget_fraction: 0.10
+  max_recon_queries: 4
+  max_recon_fetches: 2
+  max_plan_versions: 3
+  verification_enabled: true
+  strict_verification: true
+  repair_enabled: true
+  allow_unverified_draft: false
+  max_llm_calls: 40
+  max_tool_calls: 80
+  max_tokens: 400000
+  wall_clock_s: 1800
+  max_paid_attempts: 40
+  max_papers: 3
+  max_subquestions: 12
+  evidence_max_sources_per_round: 6
+  max_verification_claims: 24
+  checkpoint_dir: "./.cache/research_checkpoints"
+  source_store_dir: "./.cache/research_sources"
+  scholarly:
+    enabled: true                 # OpenAlex + Crossref metadata tools
+    timeout_s: 30
+    max_results: 20
+    cache_ttl_hours: 24
+    mailto: ""                    # optional polite-pool contact
 
 output:
   format: "markdown"

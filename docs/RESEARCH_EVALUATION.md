@@ -1,0 +1,68 @@
+# Research Evaluation Harness
+
+Status: implemented for M0; live canary numbers remain to be recorded when an
+LLM endpoint and network access are available.
+
+## Task set
+
+`tests/eval/golden_tasks.json` is a versioned set of 32 labeled tasks (8 each
+for `general`, `academic`, `applied`, and `mixed`). Labels describe the query,
+required facets, acceptable source classes, recency constraints, traps, and
+claims that should not be asserted without evidence. They are benchmark inputs,
+not expected reports.
+
+## Running
+
+Offline scoring (default, no network):
+
+```bash
+.venv/bin/python scripts/eval_research.py \
+  --tasks tests/eval/golden_tasks.json \
+  --results path/to/recorded_results.json \
+  --output path/to/scores.json
+```
+
+With no recorded results, every dimension is `not_evaluated`; missing evidence
+is never encoded as zero.
+
+Live smoke/evaluation (network and an LLM endpoint required):
+
+```bash
+.venv/bin/python scripts/eval_research.py --live --config config.yaml --limit 5 \
+  --output docs/eval_results/live-smoke.json
+```
+
+Live mode runs `run_research(..., persist=False, profile=<task profile>,
+engine="verified")` against temporary library, checkpoint, page-cache, and
+source-store directories. It records the result or an explicit run error.
+
+## Metrics and interpretation
+
+- **citation_validity**: every report citation must resolve to a captured
+  `SourceRecord` by source ID or canonical URL. A URL merely present in prose is
+  not provenance. Missing provenance is `not_evaluated`, not a pass.
+- **facet_coverage**: deterministic keyword proxy against labeled facets. This
+  is a coarse regression signal; semantic coverage still needs a calibrated
+  judge. A missing result is `not_evaluated`.
+- **unsupported_claim_rate**: unsupported / evaluated claims from the
+  verification records. Legacy reports (`verification_status="not_applied"`) are
+  `not_evaluated`. Threshold 10% is provisional.
+- **source_diversity**: distinct registrable domains among captured sources.
+- **answer_usefulness**: `not_evaluated` until a calibrated LLM/human rubric
+  judge is supplied; the offline harness does not pretend to measure it.
+- **latency_s / token_cost**: from the run manifest's usage counters.
+
+Precision (supported cited claims), coverage, abstention, and cost are reported
+separately. A conservative report that removes unsupported claims can be an
+improvement even if its keyword coverage is slightly lower.
+
+## Baseline and canary policy
+
+The committed baseline in `docs/eval_results/` records `not_evaluated` for live
+dimensions because this implementation environment has no network/live LLM run.
+It is a measurement fixture, not a claim that the legacy routes scored zero or
+passed. Before changing the default engine, record the same task set against
+legacy and verified routes, including the planning-off and planning-on arms, and
+apply the rollout gates in the plan. The current config default remains
+`research.engine: legacy`; verified mode is explicit opt-in until those numbers
+exist.

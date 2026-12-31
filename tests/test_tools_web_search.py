@@ -85,8 +85,10 @@ async def test_multi_query_dedupes_and_ranks() -> None:
     )
     assert res.error is None
     urls = [c.url for c in res.citations]
-    assert urls == ["https://example.com/a", "https://example.com/b", "https://example.com/c"]
-    assert res.citations[1].confidence_score == 0.8  # highest duplicate wins
+    # Reciprocal-rank fusion puts the result present in both query variants
+    # first; raw provider scores are merged only as metadata.
+    assert urls == ["https://example.com/b", "https://example.com/a", "https://example.com/c"]
+    assert res.citations[0].confidence_score == 0.8  # highest duplicate metadata kept
 
     os.environ.pop("TAVILY_API_KEY", None)
 

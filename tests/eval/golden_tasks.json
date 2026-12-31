@@ -1,0 +1,918 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "general-ev-charging-standards",
+      "query": "I'm buying an EV in the United States and keep encountering Level 1, Level 2, NACS, and CCS1. Explain what each term actually describes and how charging level, connector standard, and vehicle compatibility interact when choosing home and public charging.",
+      "intended_profile": "general",
+      "effort": "quick",
+      "required_facets": [
+        "Define charging levels separately from AC/DC connector standards",
+        "Distinguish NACS and CCS1 by current, voltage, and vehicle compatibility, including adapter limits",
+        "Compare practical home and public charging options and availability",
+        "State the current US standards and manufacturer guidance relevant to a buyer"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "US Department of Energy, standards-body, and manufacturer documentation current as of 2026; prioritize 2024-2026 updates.",
+      "known_traps": [
+        "Conflating charging levels with connector types",
+        "Assuming an adapter works for every AC/DC and vehicle combination",
+        "Relying on outdated connector availability or peak-power claims"
+      ],
+      "must_not_claim": [
+        "That NACS or CCS1 adapters guarantee compatibility with every charger and vehicle",
+        "That one charging level or connector is universally fastest or cheapest"
+      ]
+    },
+    {
+      "id": "general-student-loan-idr-choice",
+      "query": "Compare the current income-driven repayment options for US federal student loans and explain how a borrower should choose among them. Include the eligibility, payment, and forgiveness tradeoffs that matter for borrowers with different incomes and family sizes.",
+      "intended_profile": "general",
+      "effort": "standard",
+      "required_facets": [
+        "Compare current income-driven repayment plan eligibility and borrower or loan-type boundaries",
+        "Explain payment calculation, forgiveness treatment, and recertification requirements for each option",
+        "Identify tradeoffs for borrowers with different incomes, family sizes, and filing statuses",
+        "State how to compare plans using official repayment calculators or disclosures",
+        "Note recent rule changes and which older guidance is superseded"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Official Federal Student Aid guidance and rulemaking current as of 2026; prioritize changes and notices from 2023-2026.",
+      "known_traps": [
+        "Mixing Direct federal loans with FFEL or private loans",
+        "Applying pre-2023 plan rules to current choices",
+        "Conflating forgiveness with forbearance, discharge, or a lower monthly payment"
+      ],
+      "must_not_claim": [
+        "That all borrowers qualify for income-driven repayment forgiveness",
+        "That one plan always minimizes total cost regardless of income, family size, or filing status"
+      ]
+    },
+    {
+      "id": "general-sodium-guidance-evidence",
+      "query": "Review the evidence behind current public-health guidance to reduce sodium intake: how strong is the evidence for different health outcomes, and do benefits differ for people with and without hypertension?",
+      "intended_profile": "general",
+      "effort": "deep",
+      "required_facets": [
+        "State current guideline recommendations, target populations, and strength or uncertainty of evidence",
+        "Separate randomized trial evidence from observational associations and note outcome differences",
+        "Explain whether benefits differ for people with and without hypertension and for other subgroups",
+        "Assess measurement error, adherence, baseline intake, and confounding limitations",
+        "Distinguish sodium from salt and give cautious practical interpretation without individualized medical advice"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "peer-reviewed scholarly",
+        "independent analysis"
+      ],
+      "recency_constraint": "Current guidelines and evidence syntheses published from 2020 onward; prioritize 2023-2026.",
+      "known_traps": [
+        "Conflating sodium with salt (NaCl) or ignoring baseline intake",
+        "Presenting observational associations as proven causal effects",
+        "Generalizing trial findings to all ages, populations, or baseline intakes"
+      ],
+      "must_not_claim": [
+        "That every adult receives the same benefit from a fixed sodium target",
+        "That reducing salt intake eliminates cardiovascular risk or that observational studies prove causation"
+      ]
+    },
+    {
+      "id": "general-texas-grid-uri-reforms",
+      "query": "What caused the 2021 Texas power grid failure during Winter Storm Uri, and which reforms since then have been implemented versus only proposed?",
+      "intended_profile": "general",
+      "effort": "standard",
+      "required_facets": [
+        "Identify weather, generation, demand, and fuel-supply conditions behind the February 2021 failure",
+        "Explain ERCOT market, regulatory, and grid-design factors that amplified the event",
+        "Separate implemented reforms from proposals that remained unenacted or incomplete",
+        "Attribute causes and outcomes with appropriate uncertainty and note differing estimates"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Primary records from 2021 onward and implementation-status updates through 2026.",
+      "known_traps": [
+        "Reducing the failure to a single cause such as wind generation",
+        "Treating an announced or proposed reform as enacted",
+        "Conflating ERCOT with all Texas utilities or the national grid"
+      ],
+      "must_not_claim": [
+        "That one factor alone explains the failure or that every recommended reform was implemented",
+        "A precise death toll or cost figure without stating its source, scope, and uncertainty"
+      ]
+    },
+    {
+      "id": "general-leap-second-timekeeping-change",
+      "query": "Why do leap seconds exist, and what has changed recently in how international timekeeping bodies plan to handle them?",
+      "intended_profile": "general",
+      "effort": "quick",
+      "required_facets": [
+        "Explain why astronomical time and atomic time diverge and why leap seconds are inserted",
+        "Describe current UTC leap-second practice and who decides insertions",
+        "State recent international decisions and their implementation timeline",
+        "Explain consequences and design considerations for UTC-dependent systems"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "independent analysis",
+        "official docs"
+      ],
+      "recency_constraint": "Official timekeeping decisions and implementation guidance from 2022 onward; prioritize 2024-2026.",
+      "known_traps": [
+        "Conflating leap seconds with time zones or daylight-saving adjustments",
+        "Treating a scheduled change as already implemented",
+        "Assuming one decision resolves leap seconds for every timing system"
+      ],
+      "must_not_claim": [
+        "That leap seconds have already been abolished or a specific date is final without current official confirmation",
+        "That every computer or timing protocol handles leap seconds identically"
+      ]
+    },
+    {
+      "id": "general-front-of-pack-nutrition-labels",
+      "query": "Compare mandatory and voluntary front-of-pack nutrition labeling approaches, and assess what evaluations show about consumer understanding, purchasing behavior, and health outcomes.",
+      "intended_profile": "general",
+      "effort": "standard",
+      "required_facets": [
+        "Compare mandatory and voluntary front-of-pack schemes and the main label designs",
+        "Assess evidence on consumer attention, comprehension, and interpretation",
+        "Trace evidence through purchasing, reformulation, diet, and health outcomes",
+        "Identify policy tradeoffs, enforcement differences, and limitations of evaluations"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "peer-reviewed scholarly",
+        "independent analysis"
+      ],
+      "recency_constraint": "Official guidance and policy evaluations from 2018 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Conflating awareness or correct interpretation with behavior change",
+        "Treating voluntary uptake by some firms as a population-level effect",
+        "Generalizing from hypothetical-choice studies to real health outcomes"
+      ],
+      "must_not_claim": [
+        "That front-of-pack labels directly improve health outcomes or one design is best in every market",
+        "That voluntary labeling produces the same exposure and enforcement as a mandate"
+      ]
+    },
+    {
+      "id": "general-us-high-speed-rail-delivery",
+      "query": "Review the delivery record of recent US high-speed rail projects and explain why costs and timelines have diverged from plans. Which planning, procurement, or governance changes are supported by official reviews and independent analysis?",
+      "intended_profile": "general",
+      "effort": "deep",
+      "required_facets": [
+        "Compare recent US project status, funding, and delivery outcomes using consistent metrics",
+        "Identify cost and schedule drivers supported by official reviews and independent analysis",
+        "Compare governance, procurement, and planning practices across relevant projects",
+        "Evaluate reforms or delivery changes and the evidence for their likely effect",
+        "Note contextual differences and uncertainty in forecasts or completion dates"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Official reviews and project status records from 2020-2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Treating an announced or planned segment as funded construction",
+        "Using advocacy material as neutral evidence or comparing projects without institutional context",
+        "Quoting stale cost or completion figures without date and scope"
+      ],
+      "must_not_claim": [
+        "That one reason explains all US high-speed-rail overruns",
+        "A specific completion date or total cost without current project evidence and stated uncertainty"
+      ]
+    },
+    {
+      "id": "general-methane-ipcc-mitigation",
+      "query": "What does the latest IPCC assessment conclude about methane's contribution to near-term warming, and how do mitigation options compare across major emitting sectors?",
+      "intended_profile": "general",
+      "effort": "standard",
+      "required_facets": [
+        "Explain methane's atmospheric lifetime and warming behavior relative to CO2",
+        "Explain why near-term warming metrics differ and what the chosen metric implies",
+        "Identify major emitting sectors and the abatement options available in each",
+        "Compare mitigation options on evidence, cost, co-benefits, and tradeoffs",
+        "State uncertainty and distinguish emissions reductions from temperature outcomes"
+      ],
+      "acceptable_source_classes": [
+        "authoritative/primary",
+        "peer-reviewed scholarly",
+        "independent analysis"
+      ],
+      "recency_constraint": "IPCC AR6 reports and subsequent official updates through 2026.",
+      "known_traps": [
+        "Using only a 100-year global-warming potential to explain near-term warming",
+        "Conflating emissions reductions with a specific temperature outcome",
+        "Treating all mitigation options as equally certain, permanent, or cheap"
+      ],
+      "must_not_claim": [
+        "That a single global-warming potential is appropriate for every time horizon or policy goal",
+        "That methane mitigation alone meets temperature targets or that one option dominates every sector"
+      ]
+    },
+    {
+      "id": "academic-short-sleep-exam-design",
+      "query": "I'm designing an undergraduate psychology study on whether short sleep predicts exam performance. What design should I use to separate sleep effects from confounders, and what limitations would a single correlational sample leave unresolved?",
+      "intended_profile": "academic",
+      "effort": "quick",
+      "required_facets": [
+        "Compare cross-sectional, prospective, and longitudinal designs and the causal claim each supports",
+        "Identify confounders such as prior achievement, stress, health, and caffeine use and how to measure them",
+        "Choose valid sleep and exam-performance measures and address self-report bias",
+        "Explain sampling, attrition, power, and generalizability limits and what independent replication would require"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "none",
+      "known_traps": [
+        "Inferring causality from a single correlational estimate",
+        "Relying only on self-reported sleep duration",
+        "Ignoring selection, attrition, or multiple-testing bias"
+      ],
+      "must_not_claim": [
+        "That a single correlational sample establishes that short sleep causes poorer exam performance",
+        "That an effect estimate from one undergraduate sample generalizes to all students"
+      ]
+    },
+    {
+      "id": "academic-spaced-retrieval-math-review",
+      "query": "Review the peer-reviewed literature on spaced retrieval practice in mathematics learning: what do randomized classroom studies show, how robust are effects to implementation differences, and which independent replications are needed?",
+      "intended_profile": "academic",
+      "effort": "standard",
+      "required_facets": [
+        "Review randomized classroom studies and comparators relevant to spaced retrieval practice",
+        "Distinguish spacing, retrieval, and testing-frequency effects and outcome measures",
+        "Assess effect heterogeneity across mathematics tasks, ages, and implementation fidelity",
+        "Evaluate risk of bias from teacher effects, attrition, clustering, and outcome validity",
+        "Report independent replication status and identify unresolved replication needs"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Peer-reviewed studies and syntheses from 2010 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Conflating spaced retrieval practice with frequent testing or homework",
+        "Generalizing laboratory memory findings directly to mathematics classrooms",
+        "Treating a significant result from one trial as robust or ignoring publication bias"
+      ],
+      "must_not_claim": [
+        "That spaced retrieval practice universally yields a fixed learning gain in mathematics",
+        "That every independent classroom replication confirms the effect"
+      ]
+    },
+    {
+      "id": "academic-ultraprocessed-food-causal-review",
+      "query": "Assess whether the reported association between ultra-processed food consumption and adverse health outcomes is causal, giving particular attention to dietary measurement error, confounding, and evidence from independent cohorts.",
+      "intended_profile": "academic",
+      "effort": "deep",
+      "required_facets": [
+        "Characterize the main study designs, cohorts, and outcome definitions used in the literature",
+        "Explain how ultra-processed food definitions and dietary measurement error affect classification",
+        "Assess confounding, reverse causation, and statistical adjustment choices",
+        "Evaluate consistency across independent cohorts and triangulation with trials or natural experiments",
+        "State what causal inference supports and what remains uncertain"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Peer-reviewed syntheses and cohort or trial evidence from 2018 onward; prioritize 2023-2026.",
+      "known_traps": [
+        "Equating reported associations with proven causation",
+        "Treating NOVA and other processing classifications as identical across studies",
+        "Ignoring reverse causation, residual confounding, or limited trial duration"
+      ],
+      "must_not_claim": [
+        "That ultra-processed food consumption is proven to cause a specific disease burden",
+        "That one cohort or trial settles causality for all foods, populations, and outcomes"
+      ]
+    },
+    {
+      "id": "academic-minimum-wage-employment-evidence",
+      "query": "Evaluate the evidence that minimum-wage increases reduce employment, focusing on how studies identify causal effects, their time horizons, and why results differ across settings.",
+      "intended_profile": "academic",
+      "effort": "standard",
+      "required_facets": [
+        "Compare identification strategies such as borders, policy discontinuities, and synthetic controls and their assumptions",
+        "Distinguish employment, hours, earnings, prices, and other outcome margins",
+        "Assess short-run versus longer-run effects and heterogeneity by region, industry, and worker group",
+        "Evaluate limitations including anticipation, spillovers, measurement, and publication bias",
+        "Synthesize independent studies and replication or updated-data evidence rather than one landmark result"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Peer-reviewed studies and reviews from 2015 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Selecting one landmark study as the whole evidence base",
+        "Conflating employment effects with hours or earnings effects",
+        "Extrapolating local border estimates to a national policy without context"
+      ],
+      "must_not_claim": [
+        "That there is scholarly consensus minimum-wage increases always reduce employment or never do",
+        "That one natural experiment identifies a universal effect size"
+      ]
+    },
+    {
+      "id": "academic-exercise-depression-trial-appraisal",
+      "query": "For a systematic review of exercise interventions for adults with depression, what trial features and reporting standards should I check to judge bias and replicability?",
+      "intended_profile": "academic",
+      "effort": "quick",
+      "required_facets": [
+        "Check randomization, allocation concealment, and similarity of intervention arms",
+        "Assess blinding, comparator choice, co-interventions, and therapist effects",
+        "Compare outcome measures such as clinician-rated scales and self-report and their follow-up periods",
+        "Apply risk-of-bias domains, trial registration, and reporting guideline checks",
+        "Evaluate sample size, power, attrition, and evidence of independent replication"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "official docs"
+      ],
+      "recency_constraint": "none",
+      "known_traps": [
+        "Treating mood improvement on a self-report scale as equivalent to a validated clinical outcome",
+        "Ignoring small-study effects or selective outcome reporting",
+        "Dismissing protocol deviations and therapist effects as minor"
+      ],
+      "must_not_claim": [
+        "That exercise is equivalent to antidepressants or psychotherapy for every patient",
+        "That all included trials are low risk of bias or independently replicated"
+      ]
+    },
+    {
+      "id": "academic-social-priming-replication",
+      "query": "What is known about replication of social-psychology priming effects, and which methodological choices explain why original and follow-up studies diverge?",
+      "intended_profile": "academic",
+      "effort": "standard",
+      "required_facets": [
+        "Describe the main priming paradigms and what each original effect claimed, without assuming results",
+        "Compare original protocols with independent replication designs and operationalizations",
+        "Evaluate statistical power, analysis choices, and publication or reporting bias",
+        "Assess context, sample, and moderator explanations for divergent findings",
+        "State replication status by paradigm and limits of meta-analytic or failed-replication evidence"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Peer-reviewed replications and reviews from 2014 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Treating one failed replication as proof that all priming effects are absent",
+        "Combining distinct priming paradigms into one replication rate",
+        "Accepting post hoc moderators without independent testing or ignoring publication bias"
+      ],
+      "must_not_claim": [
+        "That all social-psychology priming is false or that priming never works",
+        "A universal replication rate or effect-size estimate without specifying paradigms and scope"
+      ]
+    },
+    {
+      "id": "academic-carbon-pricing-ex-post",
+      "query": "Review evidence on whether carbon pricing reduces industrial emissions: compare ex-post evaluations of taxes and emissions-trading systems, and assess what quasi-experimental designs can and cannot establish.",
+      "intended_profile": "academic",
+      "effort": "deep",
+      "required_facets": [
+        "Compare carbon taxes and emissions-trading systems and how design and implementation differ",
+        "Review ex-post evaluations and the identifying assumptions of their quasi-experimental designs",
+        "Distinguish emissions intensity, total emissions, energy use, and leakage outcomes",
+        "Assess limitations from anticipation, overlapping policies, spillovers, data quality, and compliance",
+        "Evaluate external validity and independent evidence across jurisdictions and sectors"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "independent analysis",
+        "reporting/data",
+        "official docs"
+      ],
+      "recency_constraint": "Peer-reviewed ex-post evaluations from 2015 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Conflating ex ante modeled estimates or announcements with realized effects",
+        "Treating a carbon price as equivalent to total emissions outcomes",
+        "Ignoring leakage, overlapping policies, and selection of successful schemes"
+      ],
+      "must_not_claim": [
+        "That carbon pricing always reduces total industrial emissions or always fails to do so",
+        "That a specific tax or trading system caused a fixed abatement amount without scope and evidence"
+      ]
+    },
+    {
+      "id": "academic-rag-factual-error-evaluation",
+      "query": "Review research on whether retrieval-augmented language models make fewer factual errors than parametric-only models, with attention to benchmark contamination, evaluation design, and independent replication.",
+      "intended_profile": "academic",
+      "effort": "standard",
+      "required_facets": [
+        "Define retrieval-augmented generation and specify closed-book versus open-book comparison conditions",
+        "Review benchmarks, metrics, and evaluation designs used to measure factual errors and grounding",
+        "Assess benchmark contamination, leakage, saturation, and retrieval-quality confounders",
+        "Evaluate statistical uncertainty, adversarial cases, and failure modes beyond headline averages",
+        "Distinguish independent replication from self-reported evaluations and assess generalization"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "benchmarks",
+        "independent analysis",
+        "reporting/data"
+      ],
+      "recency_constraint": "Research and benchmark documentation from 2022 onward; prioritize 2024-2026.",
+      "known_traps": [
+        "Equating retrieval with guaranteed factual accuracy",
+        "Using contaminated or saturated benchmarks as clean evidence",
+        "Conflating closed-book and open-book evaluations or ignoring retrieval quality"
+      ],
+      "must_not_claim": [
+        "That retrieval augmentation eliminates hallucination or factual errors",
+        "That benchmark gains from one setup generalize to every task, model, and deployment"
+      ]
+    },
+    {
+      "id": "applied-oauth21-adoption-constraints",
+      "query": "I'm choosing an authorization approach for a new public web application and keep hearing that OAuth 2.1 is the modern option. What is its current standardization status, what changes does it make relative to OAuth 2.0, and what implementation-support constraints should I check?",
+      "intended_profile": "applied",
+      "effort": "quick",
+      "required_facets": [
+        "State the current IETF standardization status and normative scope of OAuth 2.1",
+        "Explain concrete changes relative to OAuth 2.0, including grant-type and token-handling requirements",
+        "Check authorization-server and client-library support against the draft or final specification",
+        "Compare migration risk, compatibility, and security requirements for public clients"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence"
+      ],
+      "recency_constraint": "IETF drafts/RFCs and vendor documentation current as of 2026; prioritize 2025-2026.",
+      "known_traps": [
+        "Treating an Internet-Draft as a ratified RFC or approved standard",
+        "Assuming every provider or library implements the draft fully",
+        "Conflating OAuth 2.1 with OpenID Connect or an entirely new protocol"
+      ],
+      "must_not_claim": [
+        "That OAuth 2.1 is an approved RFC or mandatory standard without current status evidence",
+        "That all authorization servers and client libraries support it"
+      ]
+    },
+    {
+      "id": "applied-postgres-backup-incremental-wal",
+      "query": "We are designing backup and restore for a PostgreSQL service and comparing pg_basebackup incremental backups with WAL archiving plus point-in-time recovery. What current official mechanisms, version prerequisites, and operational tradeoffs should decide the design?",
+      "intended_profile": "applied",
+      "effort": "standard",
+      "required_facets": [
+        "Explain how pg_basebackup incremental backups differ from full backups and what WAL archiving protects",
+        "Identify version and configuration prerequisites, including WAL-summarization or manifest requirements where applicable",
+        "Map restore chains, dependencies, and achievable recovery points for each design",
+        "Compare storage, retention, monitoring, failure modes, and operator complexity",
+        "Give decision criteria tied to RPO/RTO, recovery testing, and supported versions"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence"
+      ],
+      "recency_constraint": "Official PostgreSQL documentation and release notes current as of 2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Treating WAL archiving alone as a full backup",
+        "Assuming an incremental backup restores without its full or base backup and WAL chain",
+        "Ignoring version-specific prerequisites or confusing backups with replication or high availability"
+      ],
+      "must_not_claim": [
+        "That incremental pg_basebackup backups replace WAL archiving or point-in-time recovery universally",
+        "That incremental mode is available and sufficient on every PostgreSQL version or deployment"
+      ]
+    },
+    {
+      "id": "applied-kubernetes-skipped-version-upgrade",
+      "query": "Review a Kubernetes cluster upgrade plan that skips several minor releases to reach a currently supported version. What official version-skew rules, API removals, and staged rollout checks should govern whether the plan is safe?",
+      "intended_profile": "applied",
+      "effort": "deep",
+      "required_facets": [
+        "Identify currently supported source and target versions and allowed sequential minor-upgrade paths",
+        "Explain version-skew rules across kube-apiserver, kubelets, kube-proxy or CNI, etcd, and add-ons",
+        "Inventory API removals and deprecations across skipped versions and their workload impacts",
+        "Specify control-plane-first staging, node drain or upgrade, and preflight validation checks",
+        "Address rollback options, compatibility testing, monitoring, and recovery constraints"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence"
+      ],
+      "recency_constraint": "Official Kubernetes documentation and release notes current as of 2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Skipping intermediate minor versions in one jump",
+        "Violating component skew or order, or overlooking CNI, CSI, and add-on compatibility",
+        "Assuming deprecated APIs remain served or rollback is automatic after control-plane upgrades"
+      ],
+      "must_not_claim": [
+        "That arbitrary multi-minor Kubernetes upgrades are supported or that rollback is always safe and automatic",
+        "That deprecated APIs will remain available until the target version"
+      ]
+    },
+    {
+      "id": "applied-tls-validation-pinning-trust",
+      "query": "For an internal service calling third-party APIs through a restricted network, how should we choose between public CA validation, certificate pinning, and a private trust store? Compare current official guidance on validation and operational failure modes.",
+      "intended_profile": "applied",
+      "effort": "standard",
+      "required_facets": [
+        "Explain each trust model and what certificate, hostname, and chain validation checks it performs",
+        "Compare pinning leaf certificates, public keys or SPKI, or CA anchors and the rotation risks of each",
+        "Explain private trust stores, proxy TLS inspection, and the scope of trust anchors",
+        "Identify operational failure modes, availability impacts, monitoring, and safe fallback procedures",
+        "Cite current standards, vendor guidance, and practitioner evidence on choosing a model"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Current standards and vendor guidance as of 2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Disabling certificate or hostname validation to fix proxy or trust-store errors",
+        "Pinning a leaf certificate and breaking normal renewal, or installing interception roots too broadly",
+        "Treating a private trust store as equivalent to public PKI or assuming pinning removes every MITM risk"
+      ],
+      "must_not_claim": [
+        "That certificate pinning is always more secure or guarantees protection against every interception scenario",
+        "That a private trust store validates public-CA identity or that disabling checks is an acceptable fallback"
+      ]
+    },
+    {
+      "id": "applied-envoy-rate-limiting",
+      "query": "I'm implementing rate limiting for a new HTTP service and comparing Envoy's local and global rate-limit mechanisms. Which current official configuration constraints, failure modes, and observability signals should I weigh before choosing?",
+      "intended_profile": "applied",
+      "effort": "quick",
+      "required_facets": [
+        "Compare Envoy local and global rate-limit architecture and enforcement scope",
+        "Identify official configuration and version constraints for each mechanism",
+        "Assess fail-open or fail-closed behavior, overload, and coupling to external rate-limit services",
+        "Specify metrics, logging, headers, and retry interactions needed for observability",
+        "Give decision criteria based on fleet-wide accuracy, latency, availability, and cost"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "benchmarks"
+      ],
+      "recency_constraint": "Official Envoy documentation current as of 2026; prioritize 2025-2026.",
+      "known_traps": [
+        "Assuming local per-instance limits cap aggregate fleet traffic",
+        "Treating the global limiter as always available or always fail-open",
+        "Conflating rate limiting with retry budgets or WAF rules, or ignoring instance distribution"
+      ],
+      "must_not_claim": [
+        "That Envoy local rate limiting enforces a fleet-wide aggregate limit",
+        "That a global rate-limit service never becomes a bottleneck or always fails open"
+      ]
+    },
+    {
+      "id": "applied-invoice-retention-controls",
+      "query": "A finance team is choosing a document-management system for invoice PDFs and wants an audit-ready retention policy. What current US legal, tax, and technical constraints should determine retention periods, legal holds, and deletion controls?",
+      "intended_profile": "applied",
+      "effort": "standard",
+      "required_facets": [
+        "Classify invoice and related business records by jurisdiction, tax, audit, and legal-hold triggers",
+        "Explain how retention periods are set and why no single period covers every record",
+        "Compare immutability or WORM, deletion, legal-hold suspension, and backup lifecycle behavior",
+        "Specify access controls, audit trails, chain of custody, and verification for audit readiness",
+        "Assess cloud or vendor, cross-border, portability, and destruction-certification constraints"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Current US federal guidance and state requirements as of 2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Assuming one retention period fits all record types, states, or legal entities",
+        "Deleting records under legal hold or only from the primary store while backups remain recoverable",
+        "Conflating backup expiration with policy retention or treating vendor certification as legal compliance"
+      ],
+      "must_not_claim": [
+        "That a universal seven-year retention rule applies to all US business records",
+        "That cloud deletion or a vendor certification alone satisfies legal, tax, and audit obligations"
+      ]
+    },
+    {
+      "id": "applied-postgres-schema-per-tenant",
+      "query": "Review a proposal to move a shared PostgreSQL database to a schema-per-tenant model. What current official PostgreSQL constraints and practitioner evidence should inform the go/no-go decision on isolation, connection pooling, migrations, and per-tenant restore?",
+      "intended_profile": "applied",
+      "effort": "deep",
+      "required_facets": [
+        "Evaluate schema, search_path, and role isolation and what security boundary it actually provides",
+        "Assess connection pooling, catalog size, planning, and per-schema overhead as tenant count grows",
+        "Compare migration and application-version rollout complexity across many schemas",
+        "Explain backup, restore, and per-tenant recovery limits within a shared database cluster",
+        "Use practitioner evidence and benchmarks to evaluate scaling, observability, and migration rollback"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "benchmarks",
+        "independent analysis"
+      ],
+      "recency_constraint": "Official PostgreSQL documentation current as of 2026, plus practitioner evidence from 2023-2026.",
+      "known_traps": [
+        "Equating schema separation with tenant security without role, privilege, or RLS controls",
+        "Ignoring connection-pool and catalog overhead or assuming per-tenant restore is straightforward",
+        "Treating schema-per-tenant and row-level security as equivalent tradeoffs"
+      ],
+      "must_not_claim": [
+        "That schema-per-tenant scales to any tenant count or guarantees tenant isolation without authorization controls",
+        "That a single-cluster backup can restore one tenant independently without a tested isolation mechanism"
+      ]
+    },
+    {
+      "id": "applied-passkey-webauthn-rollout",
+      "query": "We are adding passkey sign-in alongside passwords for a consumer web app. What current WebAuthn and authenticator requirements, fallback flows, and operational risks should shape the implementation?",
+      "intended_profile": "applied",
+      "effort": "standard",
+      "required_facets": [
+        "Explain WebAuthn ceremony, relying-party ID and origin, user-handle, and credential requirements",
+        "Compare platform authenticators and syncing behavior across ecosystems and devices",
+        "Design password coexistence, enrollment, fallback, account recovery, and lost-device flows",
+        "Assess attestation and privacy choices, accessibility, and origin-binding security limits",
+        "Plan staged rollout, telemetry, support, incident response, and risk-based fallbacks"
+      ],
+      "acceptable_source_classes": [
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Current W3C/FIDO specifications and platform documentation as of 2026; prioritize 2024-2026.",
+      "known_traps": [
+        "Calling passkeys universally phishing-proof or treating attestation as mandatory",
+        "Assuming syncing, device behavior, or authenticator capabilities are identical across platforms",
+        "Overlooking fallback or recovery flows, or confusing WebAuthn with FIDO2 branding"
+      ],
+      "must_not_claim": [
+        "That passkeys eliminate all account takeover or that every authenticator syncs across devices",
+        "That attestation is mandatory for all relying parties or that platform behavior is identical everywhere"
+      ]
+    },
+    {
+      "id": "mixed-compressed-four-day-workweek",
+      "query": "Should a mid-sized employer adopt a four-day compressed workweek? What does peer-reviewed research indicate about productivity and wellbeing, and what implementation constraints do government guidance and employer trials identify?",
+      "intended_profile": "mixed",
+      "effort": "quick",
+      "required_facets": [
+        "Distinguish a compressed four-day schedule from a reduced-hour four-day week",
+        "Review peer-reviewed productivity, wellbeing, and retention evidence and its study designs and limitations",
+        "Use government labor guidance and employer trials to identify coverage, pay, overtime, and scheduling constraints",
+        "Address implementation risks by sector, workload, client service, and employee selection or equity",
+        "Specify monitoring and evaluation measures for a pilot or adoption decision"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Peer-reviewed studies and implementation reports from 2022 onward; prioritize 2024-2026.",
+      "known_traps": [
+        "Extrapolating results from self-selected or novelty-affected employer trials",
+        "Conflating compressed hours with reduced hours or ignoring sector and workload differences",
+        "Treating reported wellbeing or productivity gains as universal and permanent"
+      ],
+      "must_not_claim": [
+        "That four-day compressed workweeks universally raise productivity or improve wellbeing",
+        "That pilot results from one employer transfer unchanged to every sector or workforce"
+      ]
+    },
+    {
+      "id": "mixed-congestion-pricing-evidence-design",
+      "query": "A city is considering congestion pricing. What does scholarly evidence show about traffic, air quality, and equity outcomes, and what design and evaluation lessons do operating schemes and official reports offer?",
+      "intended_profile": "mixed",
+      "effort": "standard",
+      "required_facets": [
+        "Review scholarly causal evidence on traffic, travel behavior, air quality, and equity outcomes",
+        "Assess study designs, context dependence, and limits of ex ante models versus ex post evaluations",
+        "Compare design choices such as cordons, charges, exemptions, discounts, and transit reinvestment",
+        "Use operating schemes and official reports to identify technology, enforcement, revenue, and governance constraints",
+        "Specify baseline measurement, evaluation, and monitoring for distributional and boundary effects"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "authoritative/primary",
+        "reporting/data",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Peer-reviewed studies and ex-post evaluations from 2015 onward; prioritize 2020-2026.",
+      "known_traps": [
+        "Presenting modeled ex ante outcomes as realized ex post effects",
+        "Ignoring rerouting, boundary effects, induced demand, or mode substitution",
+        "Reducing equity to revenue redistribution or generalizing one city's scheme without context"
+      ],
+      "must_not_claim": [
+        "That congestion pricing always reduces traffic or air pollution everywhere",
+        "That a scheme is necessarily regressive or equitable without design and distributional evidence"
+      ]
+    },
+    {
+      "id": "mixed-wastewater-respiratory-surveillance",
+      "query": "Review the evidence for wastewater surveillance of respiratory viruses and the practical requirements for a public-health pilot. How well do studies establish predictive validity, and what sampling, normalization, and decision rules should guide implementation?",
+      "intended_profile": "mixed",
+      "effort": "deep",
+      "required_facets": [
+        "Review studies of predictive validity, lead time, and outbreak detection and assess their designs and limits",
+        "Evaluate sampling representativeness, sewer-shed dynamics, and composite versus grab sampling",
+        "Compare normalization approaches and assay or laboratory quality controls and their comparability",
+        "Use official public-health guidance and practitioner evidence for interpretation thresholds and decision rules",
+        "Address integration with clinical surveillance, privacy and ethics, governance, cost, and equity"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "authoritative/primary",
+        "reporting/data",
+        "practitioner evidence"
+      ],
+      "recency_constraint": "Peer-reviewed evaluations and public-health guidance from 2020 onward; prioritize 2023-2026.",
+      "known_traps": [
+        "Treating correlation with reported cases as proof of causal early warning in every setting",
+        "Ignoring sewer-shed changes or comparing signals across labs or assays without normalization",
+        "Overinterpreting low or noisy signals while missing clinical-reporting lags and artifacts"
+      ],
+      "must_not_claim": [
+        "That wastewater surveillance replaces clinical testing or reliably predicts outbreaks everywhere",
+        "That one normalization method or decision threshold works for every sewer and pathogen"
+      ]
+    },
+    {
+      "id": "mixed-ai-emergency-triage-deployment",
+      "query": "What evidence should guide a hospital's decision to use AI-assisted triage in its emergency department, and how do clinical validation studies differ from practical deployment and monitoring requirements?",
+      "intended_profile": "mixed",
+      "effort": "standard",
+      "required_facets": [
+        "Review clinical validation designs, comparators, outcomes, and risk of bias in peer-reviewed evaluations",
+        "Distinguish retrospective accuracy or AUROC from prospective clinical utility and local transportability",
+        "Assess workflow, human factors, automation bias, workload, and equity effects",
+        "Use regulator guidance to classify risk and identify validation, transparency, accountability, and postmarket requirements",
+        "Design monitoring for drift, updates, incidents, and patient safety with practitioner evidence"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "reporting/data"
+      ],
+      "recency_constraint": "Peer-reviewed evaluations and regulator guidance from 2022 onward; prioritize 2024-2026.",
+      "known_traps": [
+        "Equating vendor benchmark accuracy with improved patient outcomes",
+        "Conflating retrospective discrimination with prospective clinical utility or ignoring distribution shift",
+        "Overlooking automation bias, workload, accessibility, and equity in real ED workflows"
+      ],
+      "must_not_claim": [
+        "That a validated triage model improves outcomes in every emergency department",
+        "That high AUROC or vendor accuracy proves clinical benefit, safety, or equitable performance"
+      ]
+    },
+    {
+      "id": "mixed-generative-ai-writing-policy",
+      "query": "Should a university restrict generative-AI use in first-year writing courses? What does research say about learning and assessment validity, and what practical guidance exists for course-level policy?",
+      "intended_profile": "mixed",
+      "effort": "quick",
+      "required_facets": [
+        "Review research on learning, writing quality, and knowledge transfer and assess study limitations",
+        "Evaluate assessment validity, authorship disclosure, and reliability limits of AI-detection tools",
+        "Compare course-level policy options such as permitted uses, process-based assessment, and disclosure",
+        "Use institutional guidance and practitioner evidence to address equity, access, privacy, and student support",
+        "Specify evaluation and iteration measures for a policy pilot"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Peer-reviewed studies and institutional guidance from 2023 onward; prioritize 2024-2026.",
+      "known_traps": [
+        "Conflating access to generative AI with measured learning effects",
+        "Assuming AI-detection tools reliably prove authorship or treating a ban as a proven solution",
+        "Ignoring disciplinary, student, and equity differences in policy design"
+      ],
+      "must_not_claim": [
+        "That generative-AI use always harms learning or that bans solve assessment integrity",
+        "That AI-detection tools reliably identify AI-authored text"
+      ]
+    },
+    {
+      "id": "mixed-school-ventilation-retrofits",
+      "query": "Evaluate whether older schools should be required to improve ventilation to reduce respiratory infections. What does the scientific literature establish about ventilation and transmission, and how do engineering standards and district implementation reports inform the decision?",
+      "intended_profile": "mixed",
+      "effort": "standard",
+      "required_facets": [
+        "Review evidence linking ventilation, CO2, air exchange, and filtration to respiratory transmission and outcomes",
+        "Assess study designs, confounding, exposure measurement, and limits of observational and modeling evidence",
+        "Use engineering standards and guidance to specify ventilation targets, metrics, and verification",
+        "Use implementation reports and practitioner evidence to assess retrofit, cost, energy, noise, and maintenance constraints",
+        "Evaluate layered mitigations, equity, monitoring, and staged implementation decisions"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "authoritative/primary",
+        "reporting/data",
+        "practitioner evidence"
+      ],
+      "recency_constraint": "Peer-reviewed studies and standards or implementation reports from 2020 onward; prioritize 2022-2026.",
+      "known_traps": [
+        "Treating CO2 concentration as a direct measure of infection risk",
+        "Assuming one air-change target guarantees safety or ignoring maintenance, noise, and energy",
+        "Conflating ventilation with filtration or masks and generalizing simple before-and-after observations"
+      ],
+      "must_not_claim": [
+        "That improved ventilation eliminates transmission or a specific air-change rate prevents all outbreaks",
+        "That CO2 readings alone establish actual ventilation rates or infection outcomes"
+      ]
+    },
+    {
+      "id": "mixed-urban-trees-heat-adaptation",
+      "query": "Review evidence on urban tree planting for heat adaptation and the practical choices that determine whether benefits materialize. How reliable are cooling-effect studies, and what official guidance and practitioner experience should shape species selection, siting, irrigation, and survival planning?",
+      "intended_profile": "mixed",
+      "effort": "deep",
+      "required_facets": [
+        "Review cooling-effect studies, measurement methods, climate contexts, and study limitations",
+        "Evaluate species traits, climate suitability, water and irrigation needs, and heat-mortality tradeoffs",
+        "Use official forestry or planning guidance to assess siting, canopy targets, equity, and community priorities",
+        "Use practitioner evidence to assess tree-stock quality, planting, maintenance, survival, cost, and monitoring",
+        "Address governance, climate projections, adaptive management, and how planted counts differ from surviving canopy"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "reporting/data",
+        "independent analysis"
+      ],
+      "recency_constraint": "Peer-reviewed studies and official guidance from 2015 onward; prioritize 2022-2026.",
+      "known_traps": [
+        "Generalizing cooling estimates from one climate, species, or measurement method",
+        "Equating planted-tree counts with surviving canopy or measured cooling",
+        "Treating one species as universally suitable or ignoring irrigation and maintenance budgets"
+      ],
+      "must_not_claim": [
+        "That urban trees eliminate heat risk or that any species thrives and cools equally everywhere",
+        "That planting targets equal realized canopy or measurable cooling without survival and maintenance evidence"
+      ]
+    },
+    {
+      "id": "mixed-behavioral-biometrics-fraud",
+      "query": "What should inform a bank's decision to deploy behavioral-biometrics monitoring for fraud detection? Compare scholarly evidence on accuracy and bias with supervisory guidance and practitioner findings on customer friction and redress.",
+      "intended_profile": "mixed",
+      "effort": "standard",
+      "required_facets": [
+        "Review peer-reviewed accuracy, error-rate, and demographic bias evidence and assess lab-to-production validity",
+        "Distinguish identity verification, continuous authentication, and fraud or deception-detection constructs",
+        "Use supervisory guidance to assess privacy, consent, explainability, redress, and accountability expectations",
+        "Use practitioner findings to assess customer friction, accessibility, device variability, and fallback channels",
+        "Evaluate thresholds, false positives, monitoring, manual review, and redress processes"
+      ],
+      "acceptable_source_classes": [
+        "peer-reviewed scholarly",
+        "official docs",
+        "authoritative/primary",
+        "practitioner evidence",
+        "independent analysis"
+      ],
+      "recency_constraint": "Peer-reviewed evaluations and supervisory guidance from 2020 onward; prioritize 2023-2026.",
+      "known_traps": [
+        "Conflating identity verification or keystroke and mouse dynamics with reliable deception or fraud detection",
+        "Extrapolating lab accuracy to production base rates and ignoring demographic or device bias",
+        "Ignoring accessibility, customer friction, false-positive costs, or inadequate redress"
+      ],
+      "must_not_claim": [
+        "That behavioral biometrics reliably detect deception or fraud or that vendor accuracy generalizes across populations",
+        "That a high laboratory accuracy rate establishes equitable production performance or sufficient redress"
+      ]
+    }
+  ]
+}

@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -145,6 +146,16 @@ def main(
     applied: bool = typer.Option(
         False, "--applied", help="Force the applied/blog-first path (implementation questions)"
     ),
+    profile: str | None = typer.Option(
+        None,
+        "--profile",
+        help="Evidence profile override: auto|general|academic|applied|mixed",
+    ),
+    engine: str | None = typer.Option(
+        None,
+        "--engine",
+        help="Research engine: legacy|verified (verified covers deep/academic routes)",
+    ),
     out: Path | None = typer.Option(None, "--out", "-o", help="Write final report to this file"),
     fmt: str = typer.Option("markdown", "--format", "-f", help="markdown | json"),
     dump_graph: Path | None = typer.Option(
@@ -179,7 +190,7 @@ def main(
     run_id: str = typer.Option(
         "",
         "--run-id",
-        help="Resume from a specific checkpoint run_id (auto-detects latest if omitted; requires pdl.enabled in config)",
+        help="Resume from a specific checkpoint run_id; omitted starts a fresh run",
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging"),
     quiet: bool = typer.Option(
@@ -216,6 +227,12 @@ def main(
     if fmt not in {"markdown", "json"}:
         err_console.print(f"[red]Invalid --format {fmt!r}[/red]; must be 'markdown' or 'json'")
         raise typer.Exit(code=2)
+    if profile is not None and profile not in {"auto", "general", "academic", "applied", "mixed"}:
+        err_console.print(f"[red]Invalid --profile {profile!r}[/red]")
+        raise typer.Exit(code=2)
+    if engine is not None and engine not in {"legacy", "verified"}:
+        err_console.print(f"[red]Invalid --engine {engine!r}[/red]; must be legacy or verified")
+        raise typer.Exit(code=2)
 
     path_override = _resolve_path_override(quick, deep, academic, url_source, applied)
     _apply_flag_overrides(
@@ -239,13 +256,20 @@ def main(
     )
     try:
         rich_reporter.start()
+        run_kwargs: dict[str, Any] = {
+            "path_override": path_override,
+            "progress": rich_reporter,
+            "run_id": run_id,
+        }
+        if profile is not None:
+            run_kwargs["profile"] = profile
+        if engine is not None:
+            run_kwargs["engine"] = engine
         report = asyncio.run(
             run_research(
                 query,
                 config,
-                path_override=path_override,
-                progress=rich_reporter,
-                run_id=run_id,
+                **run_kwargs,
             )
         )
         # Mark the live panel done (green styling, "— done" title) before

@@ -28,6 +28,7 @@ The crawler obeys:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 from collections import deque
@@ -35,6 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from deep_research.citations import normalize_url
 from deep_research.config import AgentTopConfig, LLMRole
 from deep_research.library.render_archive import archive_html_source
 from deep_research.library.writer import LibraryWriter, NullLibraryWriter
@@ -57,6 +59,7 @@ from deep_research.nodes.recall import recall as recall_run
 from deep_research.nodes.seed_relevance import filter_relevant_seeds
 from deep_research.progress import ProgressReporter, ensure_reporter
 from deep_research.state import (
+    BlockedSource,
     Citation,
     CitationGraph,
     ClassifiedQuery,
@@ -214,10 +217,18 @@ async def academic_research(
     excluded_urls: set[str] = set()  # source URLs of gated papers (scholar hits)
     processed_count: int = 0  # atomic counter for max_papers cap
     seeds_citations: list[Citation] = []
+    excluded_sources: list[BlockedSource] = []
 
     # ---- SEED: arxiv_search ------------------------------------------------
     reporter.phase("academic.seed", f"gathering seeds (n ≤ {cfg.seed_count})")
-    seeds = await _gather_seeds(classified, original_query, tools, config, seeds_citations)
+    seeds = await _gather_seeds(
+        classified,
+        original_query,
+        tools,
+        config,
+        seeds_citations,
+        excluded_sources=excluded_sources,
+    )
     reporter.step("academic.seed", f"{len(seeds)} seed papers")
 
     # P-relevance: pre-gate seed candidates (title + abstract) before any PDF
@@ -341,7 +352,7 @@ async def academic_research(
             reporter.step("academic.analyze", f"depth={depth} arxiv={base} parent={parent or '-'}")
 
             # Detect scholar-only synthetic nodes — abstract-only path
-            is_scholar_only = node.arxiv_id.startswith("scholar:")
+            is_scholar_only = node.arxiv_id.startswith(("scholar:", "scholarly:"))
 
             if is_scholar_only:
                 # If scholar hit has a free PDF side-link, fetch it like a PDF
@@ -456,6 +467,8 @@ async def academic_research(
 
             graph.analyses[base] = analysis
             analyses[base] = analysis
+            if node.retraction_status and not analysis.retraction_status:
+                analysis.retraction_status = node.retraction_status
 
             # P10.5a: archive PDF + record analysis + citation edges in library
             if isinstance(writer, LibraryWriter) and run_id:
@@ -515,15 +528,23 @@ async def academic_research(
                     child_base = _strip_version(child_id)
                     if child_base in processed or child_base in existing_ids:
                         continue
+                    ref_text = f"{paper_text}\n{analysis.extraction_text}"
+                    verified_ref = child_base in ref_text or child_id in ref_text
                     child_node = PaperNode(
                         arxiv_id=child_base,
                         title="",  # unknown until resolved — analyze_paper will populate
                         depth=depth + 1,
                         parent_arxiv_id=base,
                         rationale=f"referenced by {base}",
+                        verification_status="pdf_reference" if verified_ref else "llm_candidate",
                     )
                     graph.add_node(child_node)
-                    graph.add_edge(base, child_base)
+                    graph.add_edge(
+                        base,
+                        child_base,
+                        provenance="pdf_reference" if verified_ref else "llm_candidate",
+                        confidence=0.8 if verified_ref else 0.3,
+                    )
                     queue_white.append((child_node, depth + 1, base))
                     new_kids.append(child_base)
                     existing_ids.add(child_base)
@@ -620,20 +641,11 @@ async def academic_research(
                     authors=node.authors,
                     confidence_score=0.8,
                     discovered_by=None,
+                    retraction_status=node.retraction_status
+                    or getattr(a, "retraction_status", ""),
                 )
             )
-        else:
-            citations.append(
-                Citation(
-                    url=node_url,
-                    title=node.title,
-                    snippet=node.rationale,
-                    source_type=source_type,
-                    arxiv_id=aid,
-                    authors=node.authors,
-                    confidence_score=0.5,
-                )
-            )
+        # Unresolved or failed nodes never enter the bibliography.
     # Dedup by url + keep highest confidence (avoid double seeds). Also drop
     # seed citations for papers excluded by the per-paper relevance gate.
     seen: dict[str, Citation] = {}
@@ -648,13 +660,54 @@ async def academic_research(
             seen[c.url] = c
     citations = sorted(seen.values(), key=lambda c: c.confidence_score, reverse=True)
 
+    final_graph: CitationGraph | None = None
+    if cfg.output_citation_graph:
+        kept_nodes = {
+            aid: node
+            for aid, node in graph.nodes.items()
+            if analyses.get(aid) is not None
+        }
+        kept_edges = {
+            parent: [child for child in children if child in kept_nodes]
+            for parent, children in graph.edges.items()
+            if parent in kept_nodes
+        }
+        final_graph = CitationGraph(
+            nodes=kept_nodes,
+            analyses={aid: a for aid, a in analyses.items() if a is not None},
+            edges=kept_edges,
+            edge_provenance={
+                k: v
+                for k, v in graph.edge_provenance.items()
+                if k.split("->", 1)[0] in kept_nodes
+                and k.split("->", 1)[1] in kept_nodes
+            },
+            edge_confidence={
+                k: v
+                for k, v in graph.edge_confidence.items()
+                if k.split("->", 1)[0] in kept_nodes
+                and k.split("->", 1)[1] in kept_nodes
+            },
+        )
+
+    if excluded_sources:
+        warning_lines = [
+            "\n\n## Excluded Scholarly Sources",
+            "",
+            "These sources were excluded from evidence because scholarly metadata flagged them as retracted:",
+        ]
+        for src in excluded_sources:
+            warning_lines.append(f"- {src.url} — {src.reason}")
+        final_md = final_md.rstrip() + "\n".join(warning_lines)
+
     reporter.phase("academic.done", f"{len(analyses)} papers; {len(citations)} citations")
 
     return Report(
         markdown=final_md,
         citations=citations,
         path="academic",
-        citation_graph=graph if cfg.output_citation_graph else None,
+        citation_graph=final_graph,
+        blocked_sources=excluded_sources,
         classifier_rationale=classified.rationale,
         iterations=len(processed),
         created_at=datetime.now(UTC),
@@ -673,6 +726,8 @@ async def _gather_seeds(
     tools: ToolRegistry,
     config: AgentTopConfig,
     seeds_citations: list[Citation],  # mutated, fills bibliography-style citations
+    *,
+    excluded_sources: list[BlockedSource] | None = None,
 ) -> list[PaperNode]:
     """Run arxiv_search and optionally scholar_search in parallel.
 
@@ -790,8 +845,91 @@ async def _gather_seeds(
                     search_query, seed_count, tools, config
                 )
         else:
-            scholar_nodes, scholar_cits = await _run_scholar(
-                search_query, seed_count, tools, config
+                scholar_nodes, scholar_cits = await _run_scholar(
+                    search_query, seed_count, tools, config
+                )
+
+    # Metadata-backed scholarly seeds (OpenAlex + Crossref), with explicit
+    # retraction exclusion and real date-window filters.
+    scholarly_nodes: list[PaperNode] = []
+    scholarly_cits: list[Citation] = []
+    if config.research.scholarly.enabled and "scholarly_search" in tools.names():
+        params: dict[str, Any] = {"query": raw_query, "limit": seed_count}
+        if config.scholar.year_from is not None:
+            params["from_year"] = config.scholar.year_from
+        if config.scholar.year_to is not None:
+            params["to_year"] = config.scholar.year_to
+        sres = None
+        try:
+            sres = await tools.call("scholarly_search", params)
+            payload = json.loads(sres.content) if sres.error is None else {}
+        except Exception as exc:
+            logger.warning("scholarly_search seed failed: %s", exc)
+            payload = {}
+        works_by_id = {
+            str(w.get("canonical_id") or ""): w
+            for w in (payload.get("works") or [])
+            if isinstance(w, dict)
+        }
+        cits_by_id = {
+            str(c.canonical_id or ""): c
+            for c in sres.citations
+            if getattr(c, "canonical_id", None)
+        } if sres is not None and sres.error is None else {}
+        import hashlib
+
+        for cid, w in works_by_id.items():
+            if w.get("retracted"):
+                url = str(w.get("url") or (f"https://doi.org/{w.get('doi')}" if w.get("doi") else cid))
+                if excluded_sources is not None:
+                    excluded_sources.append(
+                        BlockedSource(
+                            url=url,
+                            reason=f"retracted scholarly work excluded ({w.get('retraction_status') or 'retracted'})",
+                        )
+                    )
+                continue
+            cit = cits_by_id.get(cid)
+            if cit is None:
+                url = str(w.get("url") or (f"https://doi.org/{w.get('doi')}" if w.get("doi") else ""))
+                cit = Citation(
+                    url=url,
+                    title=str(w.get("title") or cid),
+                    snippet=str(w.get("abstract") or "")[:300],
+                    source_type="scholar",
+                    confidence_score=0.7,
+                    doi=w.get("doi") or None,
+                    arxiv_id=w.get("arxiv_id") or None,
+                    authors=list(w.get("authors") or []),
+                    year=w.get("year"),
+                    venue=w.get("venue") or None,
+                    cited_by_count=w.get("cited_by_count"),
+                    canonical_id=cid,
+                    retraction_status=str(w.get("retraction_status") or ""),
+                )
+            scholarly_cits.append(cit)
+            aid = cit.arxiv_id or w.get("arxiv_id") or ""
+            if aid:
+                aid = _strip_version(aid)
+            else:
+                aid = "scholarly:" + hashlib.sha256(cid.encode()).hexdigest()[:12]
+            scholarly_nodes.append(
+                PaperNode(
+                    arxiv_id=aid,
+                    title=str(w.get("title") or cit.title or aid),
+                    authors=list(w.get("authors") or []),
+                    abstract=str(w.get("abstract") or ""),
+                    depth=0,
+                    url=cit.url,
+                    doi=w.get("doi") or None,
+                    pdf_url=w.get("pdf_url") or None,
+                    venue=w.get("venue") or None,
+                    year=w.get("year"),
+                    rationale="scholarly metadata search hit",
+                    verification_status="metadata",
+                    retraction_status=str(w.get("retraction_status") or ""),
+                    publication_type=str(w.get("publication_type") or ""),
+                )
             )
     nodes = list(arxiv_nodes)
     seeds_citations.extend(arxiv_cits)
@@ -809,6 +947,28 @@ async def _gather_seeds(
         if c.url not in seen_urls:
             seeds_citations.append(c)
             seen_urls.add(c.url)
+
+    # Merge metadata seeds, deduping by arXiv id, DOI, and canonical URL.
+    seen_dois = {
+        str(n.doi).lower()
+        for n in nodes
+        if n.doi
+    }
+    for sn in scholarly_nodes:
+        base = _strip_version(sn.arxiv_id)
+        doi_key = str(sn.doi).lower() if sn.doi else ""
+        if base in arxiv_ids or (doi_key and doi_key in seen_dois):
+            continue
+        nodes.append(sn)
+        arxiv_ids.add(base)
+        if doi_key:
+            seen_dois.add(doi_key)
+    seen_urls = {normalize_url(sc.url) for sc in seeds_citations}
+    for c in scholarly_cits:
+        key = normalize_url(c.url)
+        if key and key not in seen_urls:
+            seeds_citations.append(c)
+            seen_urls.add(key)
 
     logger.info(
         "_gather_seeds: %d arxiv + %d scholar → %d deduped seeds",

@@ -653,7 +653,7 @@ class TestCheckpointResume:
 
     @pytest.mark.asyncio
     async def test_checkpoint_saved_after_critic(self, cfg: AgentTopConfig) -> None:
-        """Checkpoint is saved after critic runs, before break/continue."""
+        """Checkpoint is saved after the researcher batch and again after critic."""
         plan_result = _plan([_sub_q(id="sq1", question="Q?")])
         with (
             patch("deep_research.paths.deep.planner_plan", return_value=plan_result),
@@ -669,8 +669,8 @@ class TestCheckpointResume:
             client = MagicMock()
             reg = _registry_with_search()
             await deep_research(_classified("Q"), "Q", client, reg, cfg, run_id="test_run")
-            # save_checkpoint should have been called after critic
-            mock_save.assert_called_once()
+            # One post-batch durability checkpoint plus the post-critic one.
+            assert mock_save.call_count == 2
 
 
 __all__ = [

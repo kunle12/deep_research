@@ -65,6 +65,8 @@ class ResearchJob:
     job_id: str
     query: str
     path_override: str | None = None
+    profile: str | None = None
+    engine: str | None = None
     attach_to: str | None = None
     webhook_url: str | None = None
     user_id: str | None = None  # owning account (None = pre-multi-user/legacy)
@@ -205,6 +207,8 @@ class ResearchJobManager:
         attach_to: str | None = None,
         webhook_url: str | None = None,
         user_id: str | None = None,
+        profile: str | None = None,
+        engine: str | None = None,
     ) -> ResearchJob | None:
         """Start a research job, or return None when *user_id* is at the cap."""
         if not self._claim_slot(user_id):
@@ -216,6 +220,8 @@ class ResearchJobManager:
             attach_to=attach_to,
             webhook_url=webhook_url,
             user_id=user_id,
+            profile=profile,
+            engine=engine,
         )
         if attach_to:
             # Attach jobs mutate an existing report; use its run_id so the
@@ -230,10 +236,17 @@ class ResearchJobManager:
     def get(self, job_id: str) -> ResearchJob | None:
         return self._jobs.get(job_id)
 
-    def _discard_checkpoint(self, run_id: str) -> None:
+    def _checkpoint_file(self, run_id: str, user_id: str | None = None) -> Path:
+        root = self._checkpoint_dir
+        if user_id and _USER_ID_RE.fullmatch(user_id):
+            root = root / user_id
+        return root / f"{run_id}.json"
+
+    def _discard_checkpoint(self, run_id: str, user_id: str | None = None) -> None:
         """Remove the on-disk checkpoint (and its owner marker) for *run_id*."""
         with suppress(Exception):
-            (self._checkpoint_dir / f"{run_id}.json").unlink(missing_ok=True)
+            self._checkpoint_file(run_id, None).unlink(missing_ok=True)
+            self._checkpoint_file(run_id, user_id).unlink(missing_ok=True)
         with suppress(Exception):
             (self._checkpoint_dir / f"{run_id}.user").unlink(missing_ok=True)
 
@@ -256,7 +269,7 @@ class ResearchJobManager:
         # An explicit cancel abandons the research — drop its checkpoint so it
         # never resurfaces as a resumable "paused" job after a restart.
         if job.run_id:
-            self._discard_checkpoint(job.run_id)
+            self._discard_checkpoint(job.run_id, job.user_id)
         job.task.cancel()
         task = job.task
         job.task = None
@@ -335,7 +348,7 @@ class ResearchJobManager:
         if job.status in ("running", "cancelling"):
             return False
         if job.run_id:
-            self._discard_checkpoint(job.run_id)
+            self._discard_checkpoint(job.run_id, job.user_id)
         if job.task is not None:
             job.task.cancel()
         del self._jobs[job_id]
@@ -354,7 +367,15 @@ class ResearchJobManager:
         restored: list[ResearchJob] = []
         if not self._checkpoint_dir.exists():
             return restored
-        for f in self._checkpoint_dir.iterdir():
+        candidates = [
+            f
+            for f in self._checkpoint_dir.iterdir()
+            if f.is_file() and f.name.endswith(".json")
+        ]
+        for d in self._checkpoint_dir.iterdir():
+            if d.is_dir() and _USER_ID_RE.fullmatch(d.name):
+                candidates.extend(p for p in d.iterdir() if p.is_file() and p.name.endswith(".json"))
+        for f in candidates:
             if not f.is_file() or not f.name.endswith(".json"):
                 continue
             # Guard against huge/corrupt checkpoints before loading them whole.
@@ -387,6 +408,8 @@ class ResearchJobManager:
                         user_id = marked
                 except Exception:
                     pass
+            elif f.parent != self._checkpoint_dir and _USER_ID_RE.fullmatch(f.parent.name):
+                user_id = f.parent.name
             job = ResearchJob(
                 job_id=uuid.uuid4().hex[:16],
                 query=query,
@@ -457,6 +480,10 @@ class ResearchJobManager:
                     )
                 root, schema = scoped
                 config = _with_library_root(config, root, schema)
+            if job.profile is not None:
+                config.research.profile = job.profile
+            if job.engine is not None:
+                config.research.engine = job.engine
             # Record ownership next to the checkpoint so a restart can
             # restore the job to the right user's library.
             if job.user_id:

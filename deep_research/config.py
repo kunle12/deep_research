@@ -83,6 +83,10 @@ class LLMConfig(BaseModel):
     vision_model: str = "qwen3.5-122b"
     max_context_tokens: int = 131072
     timeout_s: int = 240
+    # Process-wide in-flight LLM request cap, enforced at the client boundary.
+    max_concurrent_requests: int = Field(default=2, ge=1)
+    # SDK-level retries for the primary endpoint. Secondary is fixed at 0.
+    max_retries: int = Field(default=2, ge=0)
     # Optional: separate api key for vision calls (some endpoints require this)
     vision_api_key: str | None = None
     # Optional secondary (typically text-only) LLM for reasoning tasks; see
@@ -91,14 +95,12 @@ class LLMConfig(BaseModel):
 
     @model_validator(mode="after")
     def _apply_env_overrides(self) -> LLMConfig:
-        # Precedence (low to high): default, yaml, DEEP_RESEARCH_LLM_*, OPENAI_*
-        if v := os.environ.get("DEEP_RESEARCH_LLM_BASE_URL"):
+        # Precedence (low to high): default, yaml, provider-specific env, then
+        # the standard OPENAI_* fallback ONLY when the provider-specific env is
+        # unset. An ambient OPENAI_API_KEY must not override a project key.
+        if (v := os.environ.get("DEEP_RESEARCH_LLM_BASE_URL")) or (v := os.environ.get("OPENAI_BASE_URL")):
             self.base_url = v
-        if v := os.environ.get("OPENAI_BASE_URL"):
-            self.base_url = v
-        if v := os.environ.get("DEEP_RESEARCH_LLM_API_KEY"):
-            self.api_key = v
-        if v := os.environ.get("OPENAI_API_KEY"):
+        if (v := os.environ.get("DEEP_RESEARCH_LLM_API_KEY")) or (v := os.environ.get("OPENAI_API_KEY")):
             self.api_key = v
         if v := os.environ.get("DEEP_RESEARCH_LLM_TEXT_MODEL"):
             self.text_model = v
@@ -136,16 +138,16 @@ class AgentConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    max_iterations: int = 3
-    max_subquestions: int = 6
-    max_concurrent_tools: int = 8
-    researcher_timeout_s: int = 3600
+    max_iterations: int = Field(default=3, ge=1)
+    max_subquestions: int = Field(default=6, ge=1)
+    max_concurrent_tools: int = Field(default=8, ge=1)
+    researcher_timeout_s: float = Field(default=3600, gt=0)
     # The tool-loop turn budget must fit the wall-clock budget:
     #   researcher_max_turns * config.llm.timeout_s
     #   must stay comfortably below researcher_timeout_s, leaving headroom
     #   for tool I/O (per-call `tool_timeout_s`) per turn. With defaults
     #   12 * 240s = 2880s < 3600s, leaving ~720s of headroom for tool calls.
-    researcher_max_turns: int = 12
+    researcher_max_turns: int = Field(default=12, ge=1)
     # Hard per-tool-call timeout applied by ToolRegistry.call. Prevents a
     # single slow tool (hung fetch_page, browser_navigate on a JS-heavy page)
     # from monopolising the researcher's overall time budget. Set to 0 to
@@ -157,7 +159,7 @@ class AgentConfig(BaseModel):
     max_total_refinements_per_iteration: int = 6
     # How many times a sub-question may fail (timeout / error) before it is
     # forcibly marked "covered" with an empty draft to prevent infinite loops.
-    max_subquestion_retries: int = 3
+    max_subquestion_retries: int = Field(default=3, ge=0)
     # Upper bound on the citations one researcher may return, so a chatty
     # model cannot flood the final bibliography. The researcher prompt asks
     # for 3-8 sources per sub-question.
@@ -174,10 +176,10 @@ class AgentConfig(BaseModel):
     # Drop critic proposals below this priority (0..1).
     deep_analysis_min_priority: float = 0.6
     # Parallel downloads/analyses in the deep-analysis pass.
-    deep_analysis_concurrency: int = 2
+    deep_analysis_concurrency: int = Field(default=2, ge=1)
     # Per-paper wall-clock cap: worst-case download+extract+render plus LLM
     # calls on vision runs can exceed 600s, so default is 900s.
-    deep_analysis_timeout_s: float = 900.0
+    deep_analysis_timeout_s: float = Field(default=900.0, gt=0)
     # Reuse prior analyze_paper results from the personal library instead of
     # re-running the LLM analysis for papers already analyzed.
     deep_analysis_use_library_cache: bool = True
@@ -256,6 +258,22 @@ class BrowserConfig(BaseModel):
     )
     transport: Literal["stdio", "http"] = "stdio"
     mcp_url: str | None = None  # only when transport == "http"
+    # Fail-closed default: browser navigation must be explicitly enabled by the
+    # operator. The external Playwright MCP server cannot enforce the shared
+    # request-level URL policy for page-initiated subresources/redirects; the
+    # static blocked_origins list below is defense-in-depth, not a boundary.
+    allow_navigation: bool = False
+    # Defense-in-depth origin blocklist passed to Playwright MCP. This is not a
+    # complete network security boundary (redirects/subresources still need
+    # the initial URL policy), but blocks obvious loopback/metadata origins.
+    blocked_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:*",
+            "http://127.0.0.1:*",
+            "http://[::1]:*",
+            "http://169.254.169.254:*",
+        ]
+    )
 
 
 class ArxivConfig(BaseModel):
@@ -349,6 +367,11 @@ class PdfVisionConfig(BaseModel):
     max_dim: int = 1024  # longest side in px after downscale
     jpeg_quality: int = 80
     text_extract_first: bool = True  # also run text extraction alongside vision
+    # Canonical roots from which PDF tools may read files. Cache/library roots
+    # are added by build_tool_registry; extra roots are explicit config.
+    allowed_pdf_roots: list[str] = Field(default_factory=list)
+    max_pdf_bytes: int = Field(default=50 * 1024 * 1024, ge=1024)
+    max_render_pages: int = Field(default=50, ge=1, le=200)
 
 
 class FetchPageConfig(BaseModel):
@@ -356,7 +379,9 @@ class FetchPageConfig(BaseModel):
 
     enabled: bool = True
     cache_dir: str = "./.cache/pages"
-    cache_ttl_hours: int = 168
+    # 24h keeps volatile news/current-events pages from becoming week-old
+    # evidence by default; callers can request a fresh bypass explicitly.
+    cache_ttl_hours: int = Field(default=24, ge=1)
     user_agent: str = "DeepResearchBot/0.1 (+https://example.com)"
     request_timeout_s: int = 30
     # If trafilatura extraction returns fewer chars than this, auto-try browser MCP
@@ -648,6 +673,65 @@ class IntegrationConfig(BaseModel):
     ros2: Ros2IntegrationConfig = Field(default_factory=Ros2IntegrationConfig)
 
 
+class ScholarlyConfig(BaseModel):
+    """Metadata-provider settings (OpenAlex + Crossref; optional enrichment)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    openalex_base_url: str = "https://api.openalex.org"
+    crossref_base_url: str = "https://api.crossref.org"
+    semantic_scholar_base_url: str = "https://api.semanticscholar.org/graph/v1"
+    semantic_scholar_api_key_env: str = "SEMANTIC_SCHOLAR_API_KEY"
+    timeout_s: float = Field(default=30.0, gt=0)
+    max_results: int = Field(default=20, ge=1, le=100)
+    cache_ttl_hours: int = Field(default=24, ge=1)
+    mailto: str = ""
+
+
+class ResearchConfig(BaseModel):
+    """Evidence policy, engine rollout, budgets, and delegation concurrency."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profile: Literal["auto", "general", "academic", "applied", "mixed"] = "auto"
+    engine: Literal["legacy", "verified"] = "legacy"
+    max_parallel_subagents: int = Field(default=2, ge=1)
+    planning_enabled: bool = True
+    recon_enabled: bool = True
+    recon_budget_fraction: float = Field(default=0.10, ge=0.0, le=0.5)
+    max_recon_queries: int = Field(default=4, ge=0)
+    max_recon_fetches: int = Field(default=2, ge=0)
+    max_plan_versions: int = Field(default=3, ge=1)
+    verification_enabled: bool = True
+    strict_verification: bool = True
+    repair_enabled: bool = True
+    allow_unverified_draft: bool = False
+    max_llm_calls: int = Field(default=40, ge=4)
+    max_tool_calls: int = Field(default=80, ge=1)
+    max_tokens: int = Field(default=400_000, ge=1)
+    wall_clock_s: float = Field(default=1800.0, gt=0)
+    max_paid_attempts: int = Field(default=40, ge=1)
+    max_papers: int = Field(default=3, ge=0)
+    max_subquestions: int = Field(default=12, ge=1)
+    evidence_max_sources_per_round: int = Field(default=6, ge=1)
+    max_verification_claims: int = Field(default=24, ge=1)
+    min_independent_sources: dict[str, int] = Field(
+        default_factory=lambda: {"general": 2, "academic": 2, "applied": 2, "mixed": 3}
+    )
+    lane_weights: dict[str, dict[str, float]] = Field(
+        default_factory=lambda: {
+            "general": {"authoritative": 0.45, "independent": 0.25, "context": 0.30},
+            "academic": {"scholarly": 0.60, "independent": 0.25, "context": 0.15},
+            "applied": {"official": 0.55, "practitioner": 0.25, "benchmarks": 0.20},
+            "mixed": {"scholarly": 0.40, "official": 0.25, "independent": 0.20, "context": 0.15},
+        }
+    )
+    checkpoint_dir: str = "./.cache/research_checkpoints"
+    source_store_dir: str = "./.cache/research_sources"
+    scholarly: ScholarlyConfig = Field(default_factory=ScholarlyConfig)
+
+
 class AgentTopConfig(BaseModel):
     """Top-level config.yaml schema."""
 
@@ -669,6 +753,7 @@ class AgentTopConfig(BaseModel):
     blog_search: BlogSearchConfig = Field(default_factory=BlogSearchConfig)
     pdl: PDLConfig = Field(default_factory=PDLConfig)
     integration: IntegrationConfig = Field(default_factory=IntegrationConfig)
+    research: ResearchConfig = Field(default_factory=ResearchConfig)
 
     @model_validator(mode="after")
     def _validate_runtime_budgets(self) -> AgentTopConfig:
@@ -728,10 +813,12 @@ __all__ = [
     "PDLConfig",
     "PdfVisionConfig",
     "RedditConfig",
+    "ResearchConfig",
     "Ros2IntegrationConfig",
     "ScholarConfig",
     "ScholarSearXNGConfig",
     "ScholarSerperConfig",
+    "ScholarlyConfig",
     "SearXNGConfig",
     "SearchConfig",
     "SecondaryLLMConfig",

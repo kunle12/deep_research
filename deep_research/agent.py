@@ -7,6 +7,7 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from deep_research.config import AgentTopConfig, LLMRole
@@ -17,6 +18,15 @@ from deep_research.llm.tool_loop import ToolRegistry
 from deep_research.nodes.auto_tag import auto_tag_report
 from deep_research.nodes.glossarize import extract_glossary_from_report
 from deep_research.progress import ProgressReporter, ensure_reporter
+from deep_research.research.context import reset_research_context, set_research_context
+from deep_research.research.runtime import (
+    RunBudgetTracker,
+    RunManifestBuilder,
+    SourceStore,
+    run_budget_from_config,
+    safe_run_id,
+)
+from deep_research.research.source_store import SourceTrackingRegistry
 from deep_research.state import (
     Citation,
     ClassifiedQuery,
@@ -25,7 +35,7 @@ from deep_research.state import (
 )
 from deep_research.tools import build_tool_registry
 from deep_research.tools.url_detector import extract_first_url, strip_url_from_query
-from deep_research.util import strip_arxiv_version
+from deep_research.util import prompt_dir, strip_arxiv_version
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +50,9 @@ async def run_research(
     progress: ProgressReporter | None = None,
     run_id: str = "",
     persist: bool | None = None,
+    profile: str | None = None,
+    engine: str | None = None,
+    owner: str = "",
 ) -> Report:
     """Top-level public entrypoint.
 
@@ -52,6 +65,37 @@ async def run_research(
     without a library record.
     """
     reporter: ProgressReporter = ensure_reporter(progress)
+    run_id = run_id or uuid.uuid4().hex[:16]
+    safe_run_id(run_id)
+    effective_owner = owner.strip()
+    if not effective_owner and config.pdl.auth.mode == "multi_user":
+        # Per-user library roots are `<root>/users/<user_id>`; use that id as
+        # the checkpoint/source-store namespace for CLI/web/microservice runs.
+        candidate_owner = Path(config.pdl.root_dir).resolve().name
+        try:
+            safe_run_id(candidate_owner)
+            effective_owner = candidate_owner
+        except ValueError:
+            effective_owner = ""
+    selected_engine = engine or config.research.engine
+    if selected_engine not in {"legacy", "verified"}:
+        raise ValueError("engine must be 'legacy' or 'verified'")
+    if profile is not None and profile not in {"auto", "general", "academic", "applied", "mixed"}:
+        raise ValueError("profile must be auto|general|academic|applied|mixed")
+    manifest_builder = RunManifestBuilder(
+        run_id=run_id,
+        engine=selected_engine,
+        config=config,
+        prompt_dir=prompt_dir(),
+    )
+    tracker = RunBudgetTracker(run_budget_from_config(config)) if selected_engine == "verified" else None
+    context_tokens = set_research_context(
+        owner=effective_owner,
+        engine=selected_engine,
+        profile=profile or "",
+        manifest=manifest_builder,
+        budget=tracker,
+    )
 
     # LibraryWriter setup (optional, based on config). `persist=False` is a hard
     # opt-out: no backend is opened and no placeholder report row is created.
@@ -63,17 +107,6 @@ async def run_research(
 
             backend = await get_backend(config)
             writer = LibraryWriter(backend, config.pdl.root_dir)
-            if not run_id:
-                # Auto-detect: if a checkpoint exists for this query, use its run_id
-                from deep_research.checkpoint import find_checkpoint_for_query
-
-                found = find_checkpoint_for_query(query)
-                if found is not None:
-                    _, meta = found
-                    run_id = meta.get("run_id", "")
-                    logger.info("auto-resuming from checkpoint run_id=%s", run_id)
-                else:
-                    run_id = uuid.uuid4().hex[:16]
             writer.set_run_id(run_id)
         except Exception as e:
             logger.warning(
@@ -125,7 +158,12 @@ async def run_research(
                 logger.warning("begin_report failed: %s: %s", type(e).__name__, e)
 
         # Single async with block for LLM router + tools — all routing happens inside
-        async with LLMRouter(config.llm) as router, _build_tools(config) as tools:
+        store = SourceStore(
+            config.research.source_store_dir, run_id, owner=effective_owner
+        )
+        async with LLMRouter(config.llm, budget=tracker) as router, _build_tools(config) as raw_tools:
+            tools: ToolRegistry = SourceTrackingRegistry(raw_tools, store)  # type: ignore[assignment]
+            source_records = getattr(tools, "records", {})
             report = await _route_and_dispatch(
                 query,
                 path_override,
@@ -138,6 +176,20 @@ async def run_research(
                 writer,
                 run_id,
             )
+            # Resolve profile/models now; final manifest waits until all
+            # post-processing LLM calls have been accounted for.
+            try:
+                from deep_research.research.planning import resolve_profile
+
+                if not report.profile:
+                    report.profile, _ = resolve_profile(
+                        report.path, profile or None, config, report.classifier_rationale
+                    )
+                manifest_builder.set_models(getattr(router, "models_used", {}))
+                manifest_builder.set_engine(report.engine or "legacy")
+            except Exception as exc:
+                logger.warning("manifest preparation failed: %s", type(exc).__name__)
+            report.sources = list(source_records.values())
 
             # Optional post-run pass: archive PDFs for citations that carry an
             # arXiv id (deep-path researchers cite papers without downloading
@@ -175,7 +227,12 @@ async def run_research(
                         e,
                     )
 
-            artifact_id = await _archive_report(report, writer, run_id)
+            artifact_id = await _archive_report(
+                report,
+                writer,
+                run_id,
+                config_snapshot=manifest_builder.redacted_config_snapshot(),
+            )
             if persist is False:
                 # Explicit opt-out: a library record was intentionally not made.
                 report.persisted = False
@@ -210,6 +267,17 @@ async def run_research(
                         e,
                     )
 
+            try:
+                report.manifest = manifest_builder.finish(
+                    status="done",
+                    usage=await tracker.snapshot() if tracker is not None else None,
+                    source_count=len(source_records),
+                    profile=report.profile or config.research.profile,
+                    error="",
+                )
+            except Exception as exc:
+                logger.warning("manifest finalization failed: %s", type(exc).__name__)
+
             reporter.complete()
     except BaseException:
         # Failed run — drop the placeholder report row (and any run-scoped
@@ -223,6 +291,7 @@ async def run_research(
         raise
 
     finally:
+        reset_research_context(context_tokens)
         if writer and isinstance(writer, LibraryWriter):
             await writer.storage.close()
 
@@ -367,6 +436,8 @@ async def _dispatch_classified(
 ) -> Report:
     """Run the path chosen by the classifier."""
     from deep_research.paths import academic_research, applied_research, deep_research, quick_search
+    from deep_research.paths.verified import verified_research
+    from deep_research.research.context import get_engine, get_profile
 
     if classified.path == QueryPlan.unclear:
         reporter.phase("clarify", "need clarification")
@@ -393,6 +464,23 @@ async def _dispatch_classified(
             reporter,
             writer=writer,
             run_id=run_id,
+        )
+
+    if get_engine() == "verified" and classified.path in {
+        QueryPlan.deep,
+        QueryPlan.academic,
+    }:
+        return await verified_research(
+            classified,
+            original_query,
+            router,
+            tools,
+            config,
+            reporter,
+            writer,
+            run_id,
+            path_name=classified.path.value,
+            profile_override=get_profile() or None,
         )
 
     _DISPATCH = {
@@ -483,7 +571,13 @@ async def _build_tools(config: AgentTopConfig) -> AsyncIterator[ToolRegistry]:
         await tools.close()
 
 
-async def _archive_report(report: Report, writer: LibraryWriter | None, run_id: str) -> str | None:
+async def _archive_report(
+    report: Report,
+    writer: LibraryWriter | None,
+    run_id: str,
+    *,
+    config_snapshot: dict | None = None,
+) -> str | None:
     """Archive report in the personal digital library if writer is configured.
 
     Returns the artifact_id of the archived report, or None if archiving failed
@@ -491,7 +585,7 @@ async def _archive_report(report: Report, writer: LibraryWriter | None, run_id: 
     """
     if isinstance(writer, LibraryWriter) and run_id:
         try:
-            return await writer.archive_report(report, run_id)
+            return await writer.archive_report(report, run_id, config_snapshot=config_snapshot)
         except Exception as e:
             logger.warning("archive_report failed: %s: %s", type(e).__name__, e)
     return None

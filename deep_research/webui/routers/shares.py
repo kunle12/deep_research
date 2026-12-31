@@ -260,7 +260,7 @@ async def revoke_share(share_id: str, request: Request) -> None:
     user = get_user(request)
     if user is None:
         raise HTTPException(status_code=401, detail="authentication required")
-    store, service = _sharing(request)
+    _store, service = _sharing(request)
     try:
         await service.revoke(share_id, user.user_id)
     except AuthError as exc:

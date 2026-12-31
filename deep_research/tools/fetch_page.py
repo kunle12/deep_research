@@ -36,7 +36,9 @@ import asyncio
 import contextlib
 import hashlib
 import logging
+import os
 import re
+import tempfile
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -49,6 +51,12 @@ from diskcache import Cache
 from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolRegistry, ToolResult
 from deep_research.state import BLOCKED_PREFIX, Citation, ToolName
+from deep_research.tools.provider_quota import ProviderQuota, ProviderQuotaExceeded
+from deep_research.tools.url_policy import (
+    URLPolicyError,
+    make_policy_transport,
+    validate_public_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +228,10 @@ SCHEMA = {
         "type": "object",
         "properties": {
             "url": {"type": "string", "description": "Absolute URL to fetch."},
+            "fresh": {
+                "type": "boolean",
+                "description": "Bypass cached page/blocked verdict and refetch (default false).",
+            },
         },
         "required": ["url"],
     },
@@ -340,10 +352,27 @@ async def _fetch(
         "Accept": "text/html,application/xhtml+xml,application/pdf,*/*;q=0.8",
         "Accept-Language": "en,en-US;q=0.9",
     }
+    from urllib.parse import urljoin
+
+    current = url
     async with httpx.AsyncClient(
-        timeout=timeout_s, follow_redirects=True, max_redirects=5
+        timeout=timeout_s,
+        follow_redirects=False,
+        transport=make_policy_transport(),
     ) as client:
-        return await client.get(url, headers=headers)
+        for hop in range(6):
+            await validate_public_url(current)
+            resp = await client.get(current, headers=headers)
+            if resp.is_redirect:
+                if hop >= 5:
+                    raise URLPolicyError("too many redirects")
+                location = resp.headers.get("location")
+                if not location:
+                    raise URLPolicyError("redirect response has no Location header")
+                current = urljoin(current, location)
+                continue
+            return resp
+    raise URLPolicyError("too many redirects")
 
 
 def _year_from_date(value: str | None) -> int | None:
@@ -557,9 +586,18 @@ def _pdf_cache_path(url: str, cache_dir: str) -> Path:
 
 def _save_pdf_bytes(url: str, content: bytes, cache_dir: str) -> Path:
     """Persist PDF bytes to <cache_dir>/pdfs/<digest>.pdf; return the path."""
+    if not content.startswith(b"%PDF-") or b"%%EOF" not in content:
+        raise ValueError("download is not a valid PDF (missing header/trailer)")
     pdf_path = _pdf_cache_path(url, cache_dir)
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    pdf_path.write_bytes(content)
+    fd, tmp = tempfile.mkstemp(dir=str(pdf_path.parent), suffix=".pdf.tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+        os.replace(tmp, pdf_path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     return pdf_path
 
 
@@ -581,8 +619,7 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
             config.search.firecrawl.api_key_env,
         )
     rescue_enabled = cfg.firecrawl_rescue and bool(firecrawl_key)
-    _rescue_call_count: int = 0
-    _rescue_call_lock = asyncio.Lock()
+    quota = getattr(reg, "provider_quota", None) or ProviderQuota()
     # Single-flight: only ONE Firecrawl scrape per URL at a time. Without
     # this, concurrent fetch_page calls for the same blocked page each spend
     # a paid scrape credit (verified: 1 URL -> 2 concurrent calls = 2 scrapes).
@@ -601,26 +638,49 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         Returns None when the scrape is unusable, quota is exhausted, or the
         owner task was cancelled mid-scrape (callers then fall to Wayback).
         """
-        nonlocal _rescue_call_count
         own = False
+        result: Any = None
+        # A caller may have started its direct fetch before another caller
+        # finished the rescue. Re-check the cache before spending another credit.
+        existing = await page_cache.aget(target_url)
+        if existing is not None and existing[0] == "firecrawl" and existing[2].strip():
+            cached_text = existing[2]
+            cached_title = existing[1] or target_url
+            return ToolResult(
+                content=_annotate_firecrawl(cached_text, target_url),
+                citations=[
+                    Citation(
+                        url=target_url,
+                        title=cached_title,
+                        snippet=cached_text[:200],
+                        source_type="html",
+                        confidence_score=0.6,
+                        discovered_by=ToolName.fetch_page,
+                    )
+                ],
+            )
         async with _in_flight_lock:
             fut = _in_flight_rescues.get(target_url)
             if fut is None:
-                async with _rescue_call_lock:
-                    if _rescue_call_count >= cfg.firecrawl_rescue_max_per_session:
-                        logger.info(
-                            "Firecrawl rescue quota exhausted (%d >= %d); falling through",
-                            _rescue_call_count,
-                            cfg.firecrawl_rescue_max_per_session,
-                        )
-                        return None
-                    _rescue_call_count += 1
+                try:
+                    await quota.acquire(
+                        "firecrawl", cfg.firecrawl_rescue_max_per_session
+                    )
+                except ProviderQuotaExceeded as exc:
+                    logger.info("Firecrawl rescue quota exhausted: %s", exc)
+                    return None
                 fut = asyncio.get_running_loop().create_future()
                 _in_flight_rescues[target_url] = fut
                 own = True
         if not own:
             # Waiter: reuse the owner's scrape outcome (and quota slot).
-            result = await fut
+            try:
+                result = await asyncio.wait_for(
+                    asyncio.shield(fut),
+                    timeout=max(1.0, float(cfg.firecrawl_rescue_timeout_s) + 5.0),
+                )
+            except TimeoutError:
+                return None
             if result is None:
                 return None
             text, title = result
@@ -644,15 +704,13 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                     type(e).__name__,
                     e,
                 )
-                result = None
             finally:
                 # Also covers CancelledError (not caught above): resolve the
                 # future and drop the marker so waiters never hang — they
                 # just fall through to Wayback like any failure.
                 if not fut.done():
-                    fut.set_result(result)
-                async with _in_flight_lock:
-                    _in_flight_rescues.pop(target_url, None)
+                    fut.set_result(result if own and "text" in locals() else None)
+                _in_flight_rescues.pop(target_url, None)
             if result is None:
                 return None
         # Shared tail (owner + waiters). Waiters re-cache idempotently; the
@@ -673,11 +731,15 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         )
         return ToolResult(content=_annotate_firecrawl(text, target_url), citations=[cit])
 
-    async def _call(url: str, **_: Any) -> ToolResult:
+    async def _call(url: str, fresh: bool = False, **_: Any) -> ToolResult:
         if not url or not url.startswith(("http://", "https://")):
             return ToolResult(content="", error=f"invalid url: {url!r}")
+        try:
+            await validate_public_url(url)
+        except URLPolicyError as e:
+            return ToolResult(content="", error=f"URL_POLICY: {e}")
 
-        cached = await page_cache.aget(url)
+        cached = None if fresh else await page_cache.aget(url)
         if cached is not None:
             kind, html, text = cached
             logger.info("fetch_page cache hit (%s): %s", kind, url)
@@ -755,13 +817,15 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
             # kind == "html" — fall through to the HTML low-yield / browser
             # fallback logic below using the cached (html, text).
         else:
-            blocked = await page_cache.aget_blocked(url)
+            blocked = None if fresh else await page_cache.aget_blocked(url)
             if blocked is not None:
                 logger.info("fetch_page blocked-cache hit: %s", url)
                 return ToolResult(content="", error=blocked)
             # Cache miss — fetch + dispatch by Content-Type.
             try:
                 resp = await _fetch(url, cfg.user_agent, cfg.request_timeout_s)
+            except URLPolicyError as e:
+                return ToolResult(content="", error=f"URL_POLICY: {e}")
             except httpx.HTTPError as e:
                 return ToolResult(content="", error=f"httpx HTTP error: {type(e).__name__}: {e}")
             except Exception as e:
@@ -867,8 +931,6 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                         pdf_path,
                     )
 
-                await page_cache.aset(url, "pdf", "", text)
-
                 cit = Citation(
                     url=url,
                     title=url,
@@ -879,6 +941,7 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                 )
 
                 if text.strip():
+                    await page_cache.aset(url, "pdf", "", text)
                     logger.info(
                         "fetch_page extracted %d chars from PDF %s",
                         len(text.strip()),

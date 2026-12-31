@@ -47,9 +47,16 @@ EXTRACT_SCHEMA = {
     "parameters": {
         "type": "object",
         "properties": {
-            "file_path": {"type": "string", "description": "Local PDF path"},
+            "document_id": {
+                "type": "string",
+                "description": "Managed document ID returned by a download tool (preferred).",
+            },
+            "file_path": {
+                "type": "string",
+                "description": "Managed PDF path inside an allowed cache/library root.",
+            },
         },
-        "required": ["file_path"],
+        "required": [],
     },
 }
 
@@ -66,14 +73,21 @@ RENDER_SCHEMA = {
     "parameters": {
         "type": "object",
         "properties": {
-            "file_path": {"type": "string", "description": "Local PDF path"},
+            "document_id": {
+                "type": "string",
+                "description": "Managed document ID returned by a download tool (preferred).",
+            },
+            "file_path": {
+                "type": "string",
+                "description": "Managed PDF path inside an allowed cache/library root.",
+            },
             "max_pages": {
                 "type": "integer",
                 "description": "Cap on pages to render (default 25).",
                 "default": 25,
             },
         },
-        "required": ["file_path"],
+        "required": [],
     },
 }
 
@@ -175,14 +189,50 @@ def _is_poppler_missing(exc: Exception) -> bool:
     )
 
 
+def _resolve_pdf_input(
+    reg: ToolRegistry,
+    cfg: AgentTopConfig,
+    *,
+    file_path: str = "",
+    document_id: str = "",
+) -> Path:
+    """Resolve model-facing document reference or contained legacy path."""
+    if document_id:
+        path = reg.resolve_document(document_id)
+    elif file_path:
+        path = reg.validate_document_path(file_path)
+    else:
+        raise ValueError("document_id or file_path is required")
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"PDF file not found: {file_path}") from exc
+    if size > cfg.pdf_vision.max_pdf_bytes:
+        raise ValueError(
+            f"PDF exceeds max_pdf_bytes ({size} > {cfg.pdf_vision.max_pdf_bytes})"
+        )
+    try:
+        with path.open("rb") as fh:
+            magic = fh.read(5)
+    except OSError as exc:
+        raise ValueError(f"cannot read PDF: {path}") from exc
+    if magic != b"%PDF-":
+        raise ValueError("file does not have a %PDF- signature")
+    return path
+
+
 async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
     cfg = config.pdf_vision
 
-    async def _extract(file_path: str, **_: Any) -> ToolResult:
-        if not file_path:
-            return ToolResult(content="", error="file_path is required")
+    async def _extract(file_path: str = "", document_id: str = "", **_: Any) -> ToolResult:
         try:
-            text = await asyncio.to_thread(_sync_extract, file_path)
+            path = _resolve_pdf_input(
+                reg, config, file_path=file_path, document_id=document_id
+            )
+        except ValueError as exc:
+            return ToolResult(content="", error=str(exc))
+        try:
+            text = await asyncio.to_thread(_sync_extract, str(path))
         except Exception as e:
             return ToolResult(content="", error=f"{type(e).__name__}: {e}")
         if not text:
@@ -195,14 +245,21 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
             return ToolResult(content="", error=text)
         return ToolResult(content=text)
 
-    async def _render(file_path: str, max_pages: int = 25, **_: Any) -> ToolResult:
+    async def _render(
+        file_path: str = "", document_id: str = "", max_pages: int = 25, **_: Any
+    ) -> ToolResult:
         if not cfg.enabled:
             return ToolResult(content="", error="pdf_vision is disabled in config")
-        if not file_path:
-            return ToolResult(content="", error="file_path is required")
+        try:
+            path = _resolve_pdf_input(
+                reg, config, file_path=file_path, document_id=document_id
+            )
+            pages = max(1, min(int(max_pages), cfg.max_render_pages))
+        except (ValueError, TypeError) as exc:
+            return ToolResult(content="", error=str(exc))
         try:
             images = await asyncio.to_thread(
-                _sync_render, file_path, int(max_pages), cfg.render_dpi, cfg.poppler_path
+                _sync_render, str(path), pages, cfg.render_dpi, cfg.poppler_path
             )
         except FileNotFoundError as e:
             return ToolResult(content="", error=str(e))
@@ -215,7 +272,7 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                     "`apt-get install poppler-utils` on Debian/Ubuntu)."
                 )
                 return ToolResult(content="", error=msg)
-            logger.exception("pdf_render_pages failed for %s", file_path)
+            logger.exception("pdf_render_pages failed for %s", str(path))
             return ToolResult(content="", error=f"{type(e).__name__}: {e}")
 
         if not images:

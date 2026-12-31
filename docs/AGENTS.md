@@ -102,11 +102,11 @@ Reports only cite sources that were actually used — search hits the researcher
 merely saw must never reach the bibliography.
 
 - **Researcher gating** (`nodes/researcher.py::_gate_citations`): after the tool
-  loop, only citations whose URL is referenced in the answer markdown OR
-  explicitly listed in the final JSON `citations` array are returned. Prose-
-  referenced URLs with no citation object get a minimal synthesized `Citation`.
-  Tool-result citations (search hits, fetched pages) are candidates, not
-  sources — most are dropped. The result is capped at
+  loop, only tool-returned citations whose URL is referenced in the answer
+  markdown OR explicitly listed in the final JSON `citations` array are returned.
+  JSON entries only enrich matching tool metadata; they never create provenance.
+  **Never synthesize a `Citation` from a prose URL or model-listed URL.** Tool-result
+  citations are candidates; unused ones are dropped. The result is capped at
   `max_citations_per_researcher` (prose-referenced first, then by confidence).
 - **Strict final-answer parsing** (`_parse_final_assistant`): only the LAST
   message counts as the answer, and only if it is an assistant message with
@@ -217,6 +217,14 @@ confidence) plus a cross-source `contradictions` list.
 - Keep this pattern separate from the writer prompt — the glossary success shows
   dedicated structured passes work better than mixing extraction with synthesis.
 
+**Verified engine (source-backed path):** `research/evidence.py` extracts claims
+from selected run snapshots (`SourceStore`) and validates every quote in code
+(exact substring, then whitespace-normalized). Only validated spans become
+writer-visible `state.evidence`; rejected spans remain in the ledger as
+unverified/unsupported. The legacy draft-based pass above must never be
+presented as source-supported verification. See the Research Upgrade Pattern
+below.
+
 ## Relevance Gating Pattern (ingest-time topic filtering)
 
 Misclassified documents are filtered at ingest time so irrelevant material never
@@ -301,21 +309,26 @@ Both `web_search.py` and `scholar.py` use the same fallback pattern:
 
 **Key behaviors:**
 - **Multi-query**: `web_search` accepts optional `queries` variants, runs them
-  through the backend chain, dedupes by normalized URL, ranks by confidence,
+  through the backend chain, dedupes by canonical URL, ranks by reciprocal-rank
+  fusion (never comparing raw Tavily scores with fallback constants),
   caps near-duplicate domains, and caches results per run. The researcher
   prompt prefers one batched multi-query call over sequential search turns.
 - **Filters**: optional `topic` / `days` / `include_domains` /
-  `exclude_domains` are passed to Tavily when provided (other backends ignore
-  them). Use `days`/`topic=news` for recency-sensitive questions.
-- **Empty result falls through**: a backend that returns 0 hits (no error) does
-  NOT short-circuit the chain — the loop `continue`s to the next backend.
-  Only a non-empty result `break`s out. (scholar.py)
+  `exclude_domains` are passed to Tavily when provided. Fallback backends that
+  cannot honor them report `Unsupported filters` explicitly; they never silently
+  pretend a filter was applied. Use `days`/`topic=news` for recency.
+- **Empty result falls through**: a backend returning 0 usable hits is a soft
+  failure in both web_search and scholar; the next backend is tried and empty
+  results are not cached. Partial query-variant failures are reported alongside
+  successful hits. Final result cap applies after merging all variants/backends.
 - **Rate-limit retry**: Tavily 429/rate-limit/timeout errors get exponential backoff
   retry (`rate_limit_retries` config) before falling through to SearXNG. On the
   final retry the actual exception is re-raised (never a generic
   `RuntimeError`) so callers/logs keep the real cause. (web_search.py)
-- **Proactive quota fallback**: `max_calls_per_session` config — after N calls,
-  the tool skips the paid backend and uses SearXNG directly
+- **Proactive quota fallback**: `tools/provider_quota.py` counts actual paid HTTP
+  attempts (retries consume slots), shared across web_search, blog_search, and
+  Firecrawl rescue. `max_calls_per_session` caps attempts, not successful logical
+  calls; quota exhaustion falls through to free backends.
 - **Keyless mode handling**: `TavilyKeylessLimitError` is caught and retried using
   its `retry_after_seconds` field
 
@@ -444,6 +457,12 @@ reset — do not reintroduce module-level counters for this. (The old
 - Relevance-filtering knobs:
   - `AcademicConfig.seed_relevance_gate: bool = True` + `seed_relevance_threshold: float = 0.7`
   - `UrlSourceConfig.attach_relevance_threshold: float = 0.4` (`add-source` gate; `--force`/`force=true` overrides)
+- Research-upgrade knobs live on `ResearchConfig` / `LLMConfig` / `PdfVisionConfig`:
+  - `llm.max_concurrent_requests: int = 2` (process-wide gate), `llm.max_retries`
+  - `research.profile` (`auto|general|academic|applied|mixed`), `research.engine` (`legacy|verified`; legacy is the rollout default)
+  - `research.max_parallel_subagents`, budgets (`max_llm_calls`, `max_tool_calls`, `max_tokens`, `wall_clock_s`)
+  - planning/recon caps, verification strictness, `source_store_dir`, `checkpoint_dir`, `scholarly`
+  - `pdf_vision.allowed_pdf_roots`, `max_pdf_bytes`, `max_render_pages`
 
 ---
 
@@ -456,6 +475,11 @@ reset — do not reintroduce module-level counters for this. (The old
   double-checked-lock pattern if you touch this
 - Headless mode via `--headless` flag in `mcp_args` (default)
 - Tool subset: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_evaluate`
+- `browser_evaluate` is hidden from model-facing schemas and rejected by
+  `ToolRegistry.call`; internal maintenance uses `call_internal`. Researcher
+  scopes also reject `browser_click`/`browser_evaluate`.
+- Navigation calls `tools/url_policy.py::validate_public_url`; HTML fetch, HEAD
+  probing, direct PDF downloads, and manual redirect hops share the same policy.
 - Graceful degradation: startup failures return `ToolResult(error=...)`, never crash
 - Teardown via `reg._close_hooks` — killed when agent finishes
 
@@ -944,13 +968,19 @@ turns are summarised into a single compressed "user" message.
 
 ## Checkpoint Resume Pattern (checkpoint.py + deep.py)
 
-The deep research loop saves a JSON checkpoint once per iteration so a crashed
-run can resume from where it left off.
+The legacy deep and verified loops save versioned, owner/run-scoped JSON
+checkpoints so a crash resumes without repeating completed work. `run_id` is
+validated (`^[A-Za-z0-9_-]{1,80}$`) and resolved under the configured root.
+Query-text auto-resume was removed for multi-user safety: resume explicitly with
+the same run_id. `schema_version` is 2; old checkpoints remain readable where
+possible, newer versions are rejected. Snapshots live in `SourceStore`, never in
+checkpoints.
 
 **Checkpoint save points (`deep.py`):**
 ```
-planner → iteration(N) researchers → critic → deep paper-analysis pass → flush refinements + enqueue gaps → save checkpoint → next iteration
-                                                       ↘ (sufficient / force-stop) → save checkpoint → break
+planner → researchers → checkpoint (next_iteration stays N; critic pending)
+→ critic → paper analysis → checkpoint → flush/replan → checkpoint next_iteration=N+1
+→ next iteration; sufficient/final/error paths save N+1 before breaking
 (the deep analysis pass runs right after the critic, BEFORE the sufficient/break checks, so
  analyses complete even on the final iteration and are available to the writer)
 ```
@@ -961,11 +991,12 @@ immediately before a `break`. Saving before the flush would strand
 `if not pending: break` would silently drop them.
 
 **Resume flow (`deep.py`, top of `deep_research()`):**
-1. On startup, if `run_id` is set, calls `load_checkpoint(run_id)`
+1. On startup, if `run_id` is set, calls `load_checkpoint(run_id, base_dir=..., owner=...)`
 2. If a checkpoint exists and its `query` matches the current run, loads it and
    skips the planner entirely
-3. The iteration loop starts from `range(state.iteration, iterations_cap)` —
-   already-completed iterations are skipped
+3. The loop starts from `state.next_iteration`; a post-batch checkpoint keeps
+   `next_iteration == N` so resume runs the critic without repeating covered
+   researchers, then advances to N+1 after critic/replan
 4. `is_covered()` prevents re-running researchers on sub-questions that already
    have drafts + citations
 5. After the writer completes, the checkpoint is discarded via `discard_checkpoint()`
@@ -1162,6 +1193,93 @@ and on `pyride_common_msgs` for `NodeMessage` / `NodeStatus`.
   `python3 -m pytest tests -q` and `python3 -m compileall -q scripts` in
   `pyride`; run the ROS package tests with the ROS env sourced and `deep_research`
   on `PYTHONPATH`; `colcon build --packages-select deep_research_ros`.
+
+## Cache TTL Clock
+
+## Research Upgrade Pattern (verified engine, evidence, planning, scholarly, safety)
+
+The accepted plan is `docs/RESEARCH_UPGRADE_PLAN.md`; progress and rollout
+limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
+
+- **Two axes, no silent mixing:** profiles (`general|academic|applied|mixed`,
+  resolved from mode aliases or explicit overrides) are evidence/source policies;
+  engines (`legacy|verified`) select implementation. `research.engine` defaults
+  to `legacy` until live canary gates are measured. Verified covers deep/academic;
+  quick lookups never pay for recon. Every report carries `profile`, `engine`,
+  and (for verified) `verification_status`.
+- **Evidence before prose:** `research/source_store.py::SourceTrackingRegistry`
+  snapshots every successful tool result under the run-scoped `SourceStore`
+  (never the checkpoint). `research/evidence.py` extracts claims only from
+  snapshots actually included in the prompt, validates exact/normalized quotes
+  in code (with offsets; asserted pages are checked when a page map exists), then
+  runs an independent semantic claim verifier. Quote existence alone never marks
+  a claim supported; unknown facet IDs are rejected; only semantically supported
+  spans are writer-visible and count toward coverage. Post-write verification
+  checks final sentences; the bounded repair deterministically removes the full
+  failed sentence (never an LLM free-form rewrite that could add unverified
+  prose). Verifier/evidence failures are visible (`insufficient`/`partial`),
+  never treated as success.
+- **Citations are provenance, not prose:** never synthesize a `Citation` from a
+  prose URL or model JSON. `sanitize_report_citations` removes unknown inline
+  URLs; verified bibliographies require captured source IDs/URLs.
+- **Planning is bounded:** `research/planning.py` derives a brief preserving the
+  original query verbatim, runs search-only reconnaissance (no full PDFs), then
+  validates a plan (required facets, budgets, dependency cycles, duplicates,
+  disconfirming queries). Invalid plans fall back with a recorded reason.
+  Critic changes are versioned `PlanPatch`es capped by plan/sub-question limits;
+  final-round gaps/pending refinements are marked incomplete, not dropped.
+- **Budgets and concurrency:** `RunBudgetTracker` charges LLM/tool calls
+  atomically, reserves writer/verification calls and estimated token admission
+  up front, reconciles actual usage, and counts queue wait against the run
+  deadline. `llm/gate.py::ProcessLLMGate` is a single process-wide gate using a
+  thread-safe active counter (works across event loops; capacity can only be
+  tightened), configured by `llm.max_concurrent_requests`;
+  every `LLMRouter`/legacy `LLMClient` call path wraps the client boundary so
+  one logical call holds one permit through fallback/retries, and fallback token
+  usage is reconciled. Raw `.primary`/`.get()` accessors return gated proxies.
+  Verified delegated
+  researchers are bounded by `research.max_parallel_subagents`; stage semaphores
+  remain lower caps. The process limit does not cover multiple worker processes.
+- **Retrieval safety:** all model-controlled fetch/HEAD/direct-PDF/browser
+  navigation uses `tools/url_policy.py` (http/https, no credentials, public DNS
+  addresses only, manual redirect revalidation, and connection-time IP pinning
+  via `PinnedDNSBackend` so DNS rebinding cannot bypass validation). PDF tools accept managed
+  `document_id`s or canonical paths inside `pdf_vision.allowed_pdf_roots` plus
+  cache/library roots, require `%PDF-`, enforce size/render caps, and reject
+  symlink escapes. `browser_evaluate` is not model-callable. Browser navigation
+  is fail-closed by default (`browser.allow_navigation=false`); operators can
+  opt in only for trusted networks. The external Playwright MCP server cannot
+  enforce the request-level policy for page-initiated subresources/redirects;
+  `browser.blocked_origins` is defense-in-depth, not a security boundary.
+- **Retrieval honesty:** empty backends are soft failures in web_search too;
+  filters unsupported by fallback backends are reported; final caps apply after
+  merging; ranking uses reciprocal-rank fusion; canonical URL normalization
+  strips fragments/tracking parameters; paid quotas count HTTP attempts and are
+  shared through `ProviderQuota`. PDF extraction empties are not cached; PDF
+  downloads validate header/trailer and write atomically; arXiv cache keys keep
+  explicit versions separate from the latest slot; `fetch_page fresh=true`
+  bypasses stale cache.
+- **Scholarly layer:** `research/scholarly.py` merges OpenAlex + Crossref by
+  DOI→arXiv→OpenAlex/S2→URL without losing richer metadata; supports aligned
+  pagination with actual `next_offset` accounting,
+  date windows, explicit unsupported filters, references, forward citations
+  (OpenAlex), retraction/correction flags. Academic graph edges carry
+  `edge_provenance`/`edge_confidence`; unresolved/failed nodes are excluded from
+  final graph/bibliography; retracted seeds are excluded with a visible warning.
+  Paper analysis records study design/population/sample/outcomes/effect
+  sizes/limitations/funding/conflicts/page evidence.
+- **Evaluation:** `scripts/eval_research.py` scores the 32-task golden set
+  (`tests/eval/golden_tasks.json`); absent results/legacy verification are
+  `not_evaluated`, never zero. `scripts/check_quality.sh` runs full coverage
+  (>=80%), ruff, and scoped mypy; CI uses `.github/workflows/quality.yml`.
+  Hermetic tests block external sockets/DNS and use tmp checkpoints.
+- **Resume/ownership:** checkpoints persist `engine` and resolved `profile`
+  metadata; resume rejects cross-engine/profile mixing. In multi-user mode the
+  per-user root basename (`<user_id>`) namespaces checkpoint/source stores, and
+  web jobs use owner directories plus the existing `<run_id>.user` sidecar;
+  `SourceStore` validates owner as a safe path component.
+
+---
 
 ## Cache TTL Clock
 

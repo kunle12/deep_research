@@ -575,6 +575,20 @@ def _coerce(arxiv_id: str, data: dict[str, Any] | list) -> PaperAnalysis:
         "key_references": cleaned_key_refs,
         "extraction_text": str(data.get("extraction_text", "") or ""),
         "figure_descriptions": _list_of_str(data.get("figure_descriptions")),
+        "study_design": str(data.get("study_design", "") or ""),
+        "population": str(data.get("population", "") or ""),
+        "sample_size": str(data.get("sample_size", "") or ""),
+        "intervention_or_exposure": str(data.get("intervention_or_exposure", "") or ""),
+        "outcome_measures": str(data.get("outcome_measures", "") or ""),
+        "effect_sizes": str(data.get("effect_sizes", "") or ""),
+        "funding": str(data.get("funding", "") or ""),
+        "conflicts_of_interest": str(data.get("conflicts_of_interest", "") or ""),
+        "publication_type": str(data.get("publication_type", "") or ""),
+        "venue": str(data.get("venue", "") or ""),
+        "retraction_status": str(data.get("retraction_status", "") or ""),
+        "page_evidence": _list_of_str(data.get("page_evidence")),
+        "reported_by_paper": _list_of_str(data.get("reported_by_paper")),
+        "secondary_claims": _list_of_str(data.get("secondary_claims")),
     }
     return PaperAnalysis.model_validate(payload)
 

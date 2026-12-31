@@ -154,12 +154,16 @@ class TestProgressReporterInPaths:
         return _RecordingReporter()
 
     @pytest.mark.asyncio
-    async def test_quick_path_emits_phases_and_complete(self) -> None:
+    async def test_quick_path_emits_phases_and_complete(self, tmp_path) -> None:
         from deep_research import run_research
         from deep_research.config import AgentTopConfig
 
         cfg = AgentTopConfig()
         cfg.agent.classifier.enabled = False  # avoid real LLM
+        cfg.pdl.root_dir = str(tmp_path / "library")
+        cfg.fetch_page.cache_dir = str(tmp_path / "pages")
+        cfg.arxiv.pdf_cache_dir = str(tmp_path / "arxiv")
+        cfg.cache.diskcache_dir = str(tmp_path / "cache")
         rec = self._recorder()
         report = await run_research("any q", cfg, path_override="quick", progress=rec)
         assert report.path == "quick"
@@ -175,11 +179,12 @@ class TestProgressReporterInPaths:
         assert rec.completed is True
 
     @pytest.mark.asyncio
-    async def test_empty_query_calls_phase_error_and_complete(self) -> None:
+    async def test_empty_query_calls_phase_error_and_complete(self, tmp_path) -> None:
         from deep_research import run_research
         from deep_research.config import AgentTopConfig
 
         cfg = AgentTopConfig()
+        cfg.pdl.root_dir = str(tmp_path / "library")
         rec = self._recorder()
         report = await run_research("", cfg, progress=rec)
         assert report.path == "unclear"

@@ -1,2286 +1,24 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "Deep Research Library Web UI",
-    "version": "0.1.0"
-  },
-  "paths": {
-    "/api/auth/register": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Register",
-        "operationId": "register_api_auth_register_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RegisterResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/verify": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Verify",
-        "operationId": "verify_api_auth_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUserResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/resend-verification": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Resend Verification",
-        "operationId": "resend_verification_api_auth_resend_verification_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Resend Verification Api Auth Resend Verification Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/login": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Login",
-        "operationId": "login_api_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUserResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/logout": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Logout",
-        "operationId": "logout_api_auth_logout_post",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        }
-      }
-    },
-    "/api/auth/me": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Me",
-        "operationId": "me_api_auth_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUserResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/status": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Status",
-        "description": "Auth probe that never 401s \u2014 used by the SPA's boot sequence.",
-        "operationId": "status_api_auth_status_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthStatusResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/request-password-reset": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Request Password Reset",
-        "operationId": "request_password_reset_api_auth_request_password_reset_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Request Password Reset Api Auth Request Password Reset Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/reset": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Reset",
-        "operationId": "reset_api_auth_reset_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUserResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/health": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Health",
-        "operationId": "health_api_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Health Api Health Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "List Reports",
-        "operationId": "list_reports_api_reports_get",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "name": "tag",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 64
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tag"
-            }
-          },
-          {
-            "name": "path",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 32
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Detail",
-        "operationId": "get_report_detail_api_reports__run_id__get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Delete Report",
-        "operationId": "delete_report_api_reports__run_id__delete",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          },
-          {
-            "name": "confirm",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Confirm"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteReportResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Rename Report",
-        "description": "Rename a research report (updates its display name/title).\n\nThe web UI renders the report title from the markdown's first heading, so\nrename also rewrites that heading to keep the visible title in sync.",
-        "operationId": "rename_report_api_reports__run_id__patch",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RenameReportRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/markdown": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Markdown",
-        "operationId": "get_report_markdown_api_reports__run_id__markdown_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/glossary/markdown": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Glossary Markdown",
-        "operationId": "get_report_glossary_markdown_api_reports__run_id__glossary_markdown_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/bibliography": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Bibliography",
-        "operationId": "get_report_bibliography_api_reports__run_id__bibliography_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/bibliography/bib": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Bibliography Bib",
-        "operationId": "get_report_bibliography_bib_api_reports__run_id__bibliography_bib_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/pdf": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Report Pdf",
-        "operationId": "get_report_pdf_api_reports__run_id__pdf_get",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/artifacts/{artifact_id}/pdf": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Artifact Pdf",
-        "description": "Serve an archived PDF artifact (e.g. a paper PDF stored by the academic path).",
-        "operationId": "get_artifact_pdf_api_artifacts__artifact_id__pdf_get",
-        "parameters": [
-          {
-            "name": "artifact_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Artifact Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/artifacts/{artifact_id}/image": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Artifact Image",
-        "description": "Serve an archived webpage-screenshot image artifact (kind=\"image\").",
-        "operationId": "get_artifact_image_api_artifacts__artifact_id__image_get",
-        "parameters": [
-          {
-            "name": "artifact_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Artifact Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/arxiv/pdf": {
-      "post": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Archive Cited Arxiv Pdf",
-        "description": "On-demand: download + archive one arXiv paper PDF from a reference card.",
-        "operationId": "archive_cited_arxiv_pdf_api_arxiv_pdf_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArxivPdfBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArxivPdfResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/tags": {
-      "post": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Add Report Tag",
-        "operationId": "add_report_tag_api_reports__run_id__tags_post",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TagBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TagUpdateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Remove Report Tag",
-        "operationId": "remove_report_tag_api_reports__run_id__tags_delete",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          },
-          {
-            "name": "tag",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "title": "Tag"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TagUpdateResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/references": {
-      "delete": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Delete Report Reference",
-        "description": "Remove a reference from a report.\n\nDeletes every citation matching the request's URL (or arXiv id) from the\nreport's `citations_json`, regenerates the markdown bibliography section,\nand \u2014 when the removed citation had a locally archived copy that no other\nreport still cites \u2014 removes that artifact (PDF/HTML + analysis) too.\nReturns the updated report detail so the UI can re-render.",
-        "operationId": "delete_report_reference_api_reports__run_id__references_delete",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          },
-          {
-            "name": "confirm",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Confirm"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteReportReferenceRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/artifacts/{artifact_id}": {
-      "delete": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Delete Artifact",
-        "operationId": "delete_artifact_api_artifacts__artifact_id__delete",
-        "parameters": [
-          {
-            "name": "artifact_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Artifact Id"
-            }
-          },
-          {
-            "name": "confirm",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Confirm"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteArtifactResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Get Artifact Detail",
-        "operationId": "get_artifact_detail_api_artifacts__artifact_id__get",
-        "parameters": [
-          {
-            "name": "artifact_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Artifact Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reports/{run_id}/merge": {
-      "post": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Merge Report",
-        "description": "Merge this report with the given others into one unified report.\n\nRuns inline (a single LLM call). Returns the new merged report's run_id.",
-        "operationId": "merge_report_api_reports__run_id__merge_post",
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Run Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MergeReportsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MergeReportsResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/tags": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "List Tags",
-        "operationId": "list_tags_api_tags_get",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 1000,
-              "minimum": 1,
-              "default": 200,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TagInfo"
-                  },
-                  "title": "Response List Tags Api Tags Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/artifacts": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "List Artifacts",
-        "operationId": "list_artifacts_api_artifacts_get",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 32
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Kind"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/search": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Search",
-        "operationId": "search_api_search_get",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "title": "Q"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 20,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/stats": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "Stats",
-        "operationId": "stats_api_stats_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research": {
-      "post": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Start Research",
-        "operationId": "start_research_api_research_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResearchStartRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchStartResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs": {
-      "get": {
-        "tags": [
-          "research"
-        ],
-        "summary": "List Jobs",
-        "operationId": "list_jobs_api_research_jobs_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ResearchJobStatus"
-                  },
-                  "type": "array",
-                  "title": "Response List Jobs Api Research Jobs Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}": {
-      "get": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Get Job Status",
-        "operationId": "get_job_status_api_research_jobs__job_id__get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchJobStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}/cancel": {
-      "post": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Cancel Job",
-        "operationId": "cancel_job_api_research_jobs__job_id__cancel_post",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchJobStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}/pause": {
-      "post": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Pause Job",
-        "operationId": "pause_job_api_research_jobs__job_id__pause_post",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchJobStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}/resume": {
-      "post": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Resume Job",
-        "operationId": "resume_job_api_research_jobs__job_id__resume_post",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchJobStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}/abandon": {
-      "post": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Abandon Job",
-        "operationId": "abandon_job_api_research_jobs__job_id__abandon_post",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchJobStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/research/jobs/{job_id}/stream": {
-      "get": {
-        "tags": [
-          "research"
-        ],
-        "summary": "Stream Job",
-        "operationId": "stream_job_api_research_jobs__job_id__stream_get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shares": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "List My Shares",
-        "operationId": "list_my_shares_api_shares_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShareInfo"
-                  },
-                  "type": "array",
-                  "title": "Response List My Shares Api Shares Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Create Share",
-        "operationId": "create_share_api_shares_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ShareCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shares/{share_id}": {
-      "delete": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Revoke Share",
-        "operationId": "revoke_share_api_shares__share_id__delete",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shares/{share_id}/rotate": {
-      "post": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Rotate Share Token",
-        "operationId": "rotate_share_token_api_shares__share_id__rotate_post",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shares/{share_id}/grants": {
-      "post": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Add Share Grants",
-        "operationId": "add_share_grants_api_shares__share_id__grants_post",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ShareGrantsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShareInfo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shares/{share_id}/grants/{grantee_user_id}": {
-      "delete": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Remove Share Grant",
-        "operationId": "remove_share_grant_api_shares__share_id__grants__grantee_user_id__delete",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          },
-          {
-            "name": "grantee_user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Grantee User Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shared": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "List Shared With Me",
-        "operationId": "list_shared_with_me_api_shared_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SharedItem"
-                  },
-                  "type": "array",
-                  "title": "Response List Shared With Me Api Shared Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shared/{share_id}": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Read Shared Report",
-        "operationId": "read_shared_report_api_shared__share_id__get",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shared/{share_id}/{asset}": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Read Shared Asset",
-        "operationId": "read_shared_asset_api_shared__share_id___asset__get",
-        "parameters": [
-          {
-            "name": "share_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Share Id"
-            }
-          },
-          {
-            "name": "asset",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "enum": [
-                "pdf",
-                "markdown",
-                "bibliography",
-                "bibliography.bib",
-                "glossary.md"
-              ],
-              "type": "string",
-              "title": "Asset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/share/{token}": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Read Share By Token",
-        "operationId": "read_share_by_token_api_share__token__get",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReportDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/share/{token}/{asset}": {
-      "get": {
-        "tags": [
-          "sharing"
-        ],
-        "summary": "Read Share Asset By Token",
-        "operationId": "read_share_asset_by_token_api_share__token___asset__get",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Token"
-            }
-          },
-          {
-            "name": "asset",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "enum": [
-                "pdf",
-                "markdown",
-                "bibliography",
-                "bibliography.bib",
-                "glossary.md"
-              ],
-              "type": "string",
-              "title": "Asset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  },
   "components": {
     "schemas": {
       "AnalysisInfo": {
         "properties": {
           "analysis_id": {
-            "type": "string",
-            "title": "Analysis Id"
+            "title": "Analysis Id",
+            "type": "string"
           },
-          "artifact_id": {
-            "type": "string",
-            "title": "Artifact Id"
-          },
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
+          "analyzed_at": {
+            "default": "",
+            "title": "Analyzed At",
+            "type": "string"
           },
           "analyzer": {
-            "type": "string",
-            "title": "Analyzer"
+            "title": "Analyzer",
+            "type": "string"
           },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "key_findings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Key Findings"
-          },
-          "methodology": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Methodology"
-          },
-          "limitations": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limitations"
-          },
-          "gaps": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gaps"
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
           },
           "follow_ups": {
             "anyOf": [
@@ -2293,12 +31,63 @@
             ],
             "title": "Follow Ups"
           },
+          "gaps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps"
+          },
+          "key_findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Findings",
+            "type": "array"
+          },
           "key_references": {
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Key References"
+            "title": "Key References",
+            "type": "array"
+          },
+          "limitations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitations"
+          },
+          "methodology": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Methodology"
+          },
+          "relevance_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relevance Score"
           },
           "relevance_to_query": {
             "anyOf": [
@@ -2311,43 +100,45 @@
             ],
             "title": "Relevance To Query"
           },
-          "relevance_score": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Relevance Score"
-          },
-          "analyzed_at": {
-            "type": "string",
-            "title": "Analyzed At",
-            "default": ""
+            "title": "Summary"
           }
         },
-        "type": "object",
         "required": [
           "analysis_id",
           "artifact_id",
           "run_id",
           "analyzer"
         ],
-        "title": "AnalysisInfo"
+        "title": "AnalysisInfo",
+        "type": "object"
       },
       "ArtifactDetail": {
         "properties": {
+          "analyses": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisInfo"
+            },
+            "title": "Analyses",
+            "type": "array"
+          },
           "artifact_id": {
-            "type": "string",
-            "title": "Artifact Id"
+            "title": "Artifact Id",
+            "type": "string"
           },
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "source_url": {
+          "arxiv_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2356,18 +147,42 @@
                 "type": "null"
               }
             ],
-            "title": "Source Url"
+            "title": "Arxiv Id"
           },
-          "source_type": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "bytes_path": {
+            "default": "",
+            "title": "Bytes Path",
+            "type": "string"
+          },
+          "bytes_size": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Source Type"
+            "title": "Bytes Size"
+          },
+          "citation_edges": {
+            "items": {
+              "$ref": "#/components/schemas/CitationEdgeInfo"
+            },
+            "title": "Citation Edges",
+            "type": "array"
+          },
+          "first_seen_at": {
+            "default": "",
+            "title": "First Seen At",
+            "type": "string"
           },
           "image_url": {
             "anyOf": [
@@ -2380,110 +195,14 @@
             ],
             "title": "Image Url"
           },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "authors": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Authors"
-          },
-          "arxiv_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Arxiv Id"
-          },
-          "bytes_path": {
-            "type": "string",
-            "title": "Bytes Path",
-            "default": ""
-          },
-          "bytes_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bytes Size"
-          },
-          "first_seen_at": {
-            "type": "string",
-            "title": "First Seen At",
-            "default": ""
+          "kind": {
+            "title": "Kind",
+            "type": "string"
           },
           "last_touched_at": {
-            "type": "string",
+            "default": "",
             "title": "Last Touched At",
-            "default": ""
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
-          "analyses": {
-            "items": {
-              "$ref": "#/components/schemas/AnalysisInfo"
-            },
-            "type": "array",
-            "title": "Analyses"
-          },
-          "citation_edges": {
-            "items": {
-              "$ref": "#/components/schemas/CitationEdgeInfo"
-            },
-            "type": "array",
-            "title": "Citation Edges"
-          }
-        },
-        "type": "object",
-        "required": [
-          "artifact_id",
-          "kind"
-        ],
-        "title": "ArtifactDetail"
-      },
-      "ArtifactListItem": {
-        "properties": {
-          "artifact_id": {
-            "type": "string",
-            "title": "Artifact Id"
-          },
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "source_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Url"
+            "type": "string"
           },
           "source_type": {
             "anyOf": [
@@ -2496,6 +215,24 @@
             ],
             "title": "Source Type"
           },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
             "anyOf": [
               {
@@ -2506,13 +243,20 @@
               }
             ],
             "title": "Title"
-          },
-          "authors": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Authors"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "kind"
+        ],
+        "title": "ArtifactDetail",
+        "type": "object"
+      },
+      "ArtifactListItem": {
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
           },
           "arxiv_id": {
             "anyOf": [
@@ -2524,6 +268,13 @@
               }
             ],
             "title": "Arxiv Id"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
           },
           "bytes_size": {
             "anyOf": [
@@ -2537,16 +288,13 @@
             "title": "Bytes Size"
           },
           "first_seen_at": {
-            "type": "string",
+            "default": "",
             "title": "First Seen At",
-            "default": ""
+            "type": "string"
           },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
+          "kind": {
+            "title": "Kind",
+            "type": "string"
           },
           "relevance_score": {
             "anyOf": [
@@ -2559,67 +307,7 @@
             ],
             "title": "Relevance Score"
           },
-          "summary": {
-            "type": "string",
-            "title": "Summary",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "artifact_id",
-          "kind"
-        ],
-        "title": "ArtifactListItem"
-      },
-      "ArtifactListResponse": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ArtifactListItem"
-            },
-            "type": "array",
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "limit",
-          "offset"
-        ],
-        "title": "ArtifactListResponse"
-      },
-      "ArxivPdfBody": {
-        "properties": {
-          "arxiv_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 3,
-            "title": "Arxiv Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "arxiv_id"
-        ],
-        "title": "ArxivPdfBody"
-      },
-      "ArxivPdfResponse": {
-        "properties": {
-          "local_pdf_url": {
+          "source_type": {
             "anyOf": [
               {
                 "type": "string"
@@ -2628,12 +316,101 @@
                 "type": "null"
               }
             ],
-            "title": "Local Pdf Url"
+            "title": "Source Type"
           },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "kind"
+        ],
+        "title": "ArtifactListItem",
+        "type": "object"
+      },
+      "ArtifactListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ArtifactListResponse",
+        "type": "object"
+      },
+      "ArxivPdfBody": {
+        "properties": {
+          "arxiv_id": {
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Arxiv Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "arxiv_id"
+        ],
+        "title": "ArxivPdfBody",
+        "type": "object"
+      },
+      "ArxivPdfResponse": {
+        "properties": {
           "archived": {
-            "type": "boolean",
+            "default": false,
             "title": "Archived",
-            "default": false
+            "type": "boolean"
           },
           "error": {
             "anyOf": [
@@ -2645,20 +422,37 @@
               }
             ],
             "title": "Error"
+          },
+          "local_pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Pdf Url"
           }
         },
-        "type": "object",
-        "title": "ArxivPdfResponse"
+        "title": "ArxivPdfResponse",
+        "type": "object"
       },
       "AuthStatusResponse": {
+        "description": "Always-200 auth probe \u2014 lets the SPA boot without a 401 in the console.",
         "properties": {
-          "authenticated": {
-            "type": "boolean",
-            "title": "Authenticated"
-          },
           "auth_mode": {
-            "type": "string",
-            "title": "Auth Mode"
+            "title": "Auth Mode",
+            "type": "string"
+          },
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "sso_required": {
+            "default": false,
+            "title": "Sso Required",
+            "type": "boolean"
           },
           "user": {
             "anyOf": [
@@ -2669,21 +463,53 @@
                 "type": "null"
               }
             ]
+          },
+          "workspace_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Url"
           }
         },
-        "type": "object",
         "required": [
           "authenticated",
           "auth_mode"
         ],
         "title": "AuthStatusResponse",
-        "description": "Always-200 auth probe \u2014 lets the SPA boot without a 401 in the console."
+        "type": "object"
       },
       "CitationEdgeInfo": {
         "properties": {
+          "discovered_in_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovered In Run"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
           "source_artifact_id": {
-            "type": "string",
-            "title": "Source Artifact Id"
+            "title": "Source Artifact Id",
+            "type": "string"
           },
           "target_artifact_id": {
             "anyOf": [
@@ -2707,39 +533,17 @@
             ],
             "title": "Target Arxiv Id"
           },
-          "rationale": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rationale"
-          },
           "weight": {
-            "type": "number",
+            "default": 0.5,
             "title": "Weight",
-            "default": 0.5
-          },
-          "discovered_in_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discovered In Run"
+            "type": "number"
           }
         },
-        "type": "object",
         "required": [
           "source_artifact_id"
         ],
-        "title": "CitationEdgeInfo"
+        "title": "CitationEdgeInfo",
+        "type": "object"
       },
       "DeleteArtifactResponse": {
         "properties": {
@@ -2747,44 +551,44 @@
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Removed Files"
+            "title": "Removed Files",
+            "type": "array"
           }
         },
-        "type": "object",
-        "title": "DeleteArtifactResponse"
+        "title": "DeleteArtifactResponse",
+        "type": "object"
       },
       "DeleteReportReferenceRequest": {
+        "description": "Identify a single reference/citation to remove from a report.\n\nThe citation is matched by its URL and/or its arXiv id. At least one of\n`url` / `arxiv_id` must be provided (enforced by the handler).",
         "properties": {
-          "url": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000,
-                "minLength": 3
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          },
           "arxiv_id": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 64
+                "maxLength": 64,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Arxiv Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
-        "type": "object",
         "title": "DeleteReportReferenceRequest",
-        "description": "Identify a single reference/citation to remove from a report.\n\nThe citation is matched by its URL and/or its arXiv id. At least one of\n`url` / `arxiv_id` must be provided (enforced by the handler)."
+        "type": "object"
       },
       "DeleteReportResponse": {
         "properties": {
@@ -2792,65 +596,30 @@
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Removed Files"
+            "title": "Removed Files",
+            "type": "array"
           }
         },
-        "type": "object",
-        "title": "DeleteReportResponse"
+        "title": "DeleteReportResponse",
+        "type": "object"
       },
       "EmailRequest": {
         "properties": {
           "email": {
-            "type": "string",
             "maxLength": 254,
             "minLength": 3,
-            "title": "Email"
+            "title": "Email",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "email"
         ],
-        "title": "EmailRequest"
+        "title": "EmailRequest",
+        "type": "object"
       },
       "GlossaryInfo": {
         "properties": {
-          "term": {
-            "type": "string",
-            "title": "Term"
-          },
-          "term_canonical": {
-            "type": "string",
-            "title": "Term Canonical"
-          },
-          "kind": {
-            "type": "string",
-            "title": "Kind",
-            "default": "concept"
-          },
-          "short_def": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Short Def"
-          },
-          "long_def": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Long Def"
-          },
           "acronym_expansion": {
             "anyOf": [
               {
@@ -2861,20 +630,6 @@
               }
             ],
             "title": "Acronym Expansion"
-          },
-          "related_terms": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Related Terms"
-          },
-          "domain_tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Domain Tags"
           },
           "confidence": {
             "anyOf": [
@@ -2887,16 +642,12 @@
             ],
             "title": "Confidence"
           },
-          "first_seen_run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Seen Run Id"
+          "domain_tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domain Tags",
+            "type": "array"
           },
           "first_seen_artifact_id": {
             "anyOf": [
@@ -2909,18 +660,71 @@
             ],
             "title": "First Seen Artifact Id"
           },
+          "first_seen_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen Run Id"
+          },
+          "kind": {
+            "default": "concept",
+            "title": "Kind",
+            "type": "string"
+          },
           "last_updated": {
-            "type": "string",
+            "default": "",
             "title": "Last Updated",
-            "default": ""
+            "type": "string"
+          },
+          "long_def": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Def"
+          },
+          "related_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Related Terms",
+            "type": "array"
+          },
+          "short_def": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Def"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "term_canonical": {
+            "title": "Term Canonical",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "term",
           "term_canonical"
         ],
-        "title": "GlossaryInfo"
+        "title": "GlossaryInfo",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2928,51 +732,47 @@
             "items": {
               "$ref": "#/components/schemas/ValidationError"
             },
-            "type": "array",
-            "title": "Detail"
+            "title": "Detail",
+            "type": "array"
           }
         },
-        "type": "object",
-        "title": "HTTPValidationError"
+        "title": "HTTPValidationError",
+        "type": "object"
       },
       "LoginRequest": {
         "properties": {
           "email": {
-            "type": "string",
             "maxLength": 254,
             "minLength": 3,
-            "title": "Email"
+            "title": "Email",
+            "type": "string"
           },
           "password": {
-            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Password"
+            "title": "Password",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "email",
           "password"
         ],
-        "title": "LoginRequest"
+        "title": "LoginRequest",
+        "type": "object"
       },
       "MergeReportsRequest": {
         "properties": {
-          "other_run_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 19,
-            "minItems": 1,
-            "title": "Other Run Ids"
+          "delete_sources": {
+            "default": false,
+            "title": "Delete Sources",
+            "type": "boolean"
           },
           "name": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2980,112 +780,148 @@
             ],
             "title": "Name"
           },
-          "delete_sources": {
-            "type": "boolean",
-            "title": "Delete Sources",
-            "default": false
+          "other_run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 19,
+            "minItems": 1,
+            "title": "Other Run Ids",
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "other_run_ids"
         ],
-        "title": "MergeReportsRequest"
+        "title": "MergeReportsRequest",
+        "type": "object"
       },
       "MergeReportsResponse": {
         "properties": {
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
-          },
           "query": {
-            "type": "string",
-            "title": "Query"
+            "title": "Query",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "run_id",
           "query"
         ],
-        "title": "MergeReportsResponse"
+        "title": "MergeReportsResponse",
+        "type": "object"
       },
       "RegisterRequest": {
         "properties": {
-          "email": {
-            "type": "string",
-            "maxLength": 254,
-            "minLength": 3,
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Password"
-          },
           "display_name": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 64
+                "maxLength": 64,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Display Name"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "email",
           "password"
         ],
-        "title": "RegisterRequest"
+        "title": "RegisterRequest",
+        "type": "object"
       },
       "RegisterResponse": {
         "properties": {
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
           "email": {
-            "type": "string",
-            "title": "Email"
+            "title": "Email",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "status",
           "email"
         ],
-        "title": "RegisterResponse"
+        "title": "RegisterResponse",
+        "type": "object"
       },
       "RenameReportRequest": {
         "properties": {
           "query": {
-            "type": "string",
             "maxLength": 1000,
             "minLength": 1,
-            "title": "Query"
+            "title": "Query",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "query"
         ],
-        "title": "RenameReportRequest"
+        "title": "RenameReportRequest",
+        "type": "object"
       },
       "ReportDetail": {
         "properties": {
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
+          "artifact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Id"
           },
-          "started_at": {
-            "type": "string",
-            "title": "Started At"
+          "bibliography_bib_url": {
+            "default": "",
+            "title": "Bibliography Bib Url",
+            "type": "string"
+          },
+          "bibliography_url": {
+            "default": "",
+            "title": "Bibliography Url",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "classifier_rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Rationale"
           },
           "completed_at": {
             "anyOf": [
@@ -3098,24 +934,22 @@
             ],
             "title": "Completed At"
           },
-          "query": {
-            "type": "string",
-            "title": "Query"
+          "glossary": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryInfo"
+            },
+            "title": "Glossary",
+            "type": "array"
           },
-          "path": {
-            "type": "string",
-            "title": "Path"
+          "glossary_url": {
+            "default": "",
+            "title": "Glossary Url",
+            "type": "string"
           },
-          "classifier_rationale": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Classifier Rationale"
+          "has_pdf": {
+            "default": false,
+            "title": "Has Pdf",
+            "type": "boolean"
           },
           "iterations": {
             "anyOf": [
@@ -3129,40 +963,18 @@
             "title": "Iterations"
           },
           "markdown": {
-            "type": "string",
+            "default": "",
             "title": "Markdown",
-            "default": ""
+            "type": "string"
           },
-          "citations": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array",
-            "title": "Citations"
+          "markdown_url": {
+            "default": "",
+            "title": "Markdown Url",
+            "type": "string"
           },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
-          "artifact_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Artifact Id"
-          },
-          "has_pdf": {
-            "type": "boolean",
-            "title": "Has Pdf",
-            "default": false
+          "path": {
+            "title": "Path",
+            "type": "string"
           },
           "pdf_url": {
             "anyOf": [
@@ -3175,52 +987,42 @@
             ],
             "title": "Pdf Url"
           },
-          "markdown_url": {
-            "type": "string",
-            "title": "Markdown Url",
-            "default": ""
+          "query": {
+            "title": "Query",
+            "type": "string"
           },
-          "glossary": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "tags": {
             "items": {
-              "$ref": "#/components/schemas/GlossaryInfo"
+              "type": "string"
             },
-            "type": "array",
-            "title": "Glossary"
-          },
-          "glossary_url": {
-            "type": "string",
-            "title": "Glossary Url",
-            "default": ""
-          },
-          "bibliography_url": {
-            "type": "string",
-            "title": "Bibliography Url",
-            "default": ""
-          },
-          "bibliography_bib_url": {
-            "type": "string",
-            "title": "Bibliography Bib Url",
-            "default": ""
+            "title": "Tags",
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "run_id",
           "started_at",
           "query",
           "path"
         ],
-        "title": "ReportDetail"
+        "title": "ReportDetail",
+        "type": "object"
       },
       "ReportListItem": {
+        "description": "Compact report card shown in the list view.",
         "properties": {
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
-          },
-          "started_at": {
-            "type": "string",
-            "title": "Started At"
+          "citation_count": {
+            "default": 0,
+            "title": "Citation Count",
+            "type": "integer"
           },
           "completed_at": {
             "anyOf": [
@@ -3233,18 +1035,10 @@
             ],
             "title": "Completed At"
           },
-          "query": {
-            "type": "string",
-            "title": "Query"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title",
-            "default": ""
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
+          "has_pdf": {
+            "default": false,
+            "title": "Has Pdf",
+            "type": "boolean"
           },
           "iterations": {
             "anyOf": [
@@ -3257,35 +1051,45 @@
             ],
             "title": "Iterations"
           },
+          "markdown_length": {
+            "default": 0,
+            "title": "Markdown Length",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "snippet": {
+            "default": "",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
           "tags": {
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Tags"
+            "title": "Tags",
+            "type": "array"
           },
-          "snippet": {
-            "type": "string",
-            "title": "Snippet",
-            "default": ""
-          },
-          "citation_count": {
-            "type": "integer",
-            "title": "Citation Count",
-            "default": 0
-          },
-          "markdown_length": {
-            "type": "integer",
-            "title": "Markdown Length",
-            "default": 0
-          },
-          "has_pdf": {
-            "type": "boolean",
-            "title": "Has Pdf",
-            "default": false
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "run_id",
           "started_at",
@@ -3293,72 +1097,55 @@
           "path"
         ],
         "title": "ReportListItem",
-        "description": "Compact report card shown in the list view."
+        "type": "object"
       },
       "ReportListResponse": {
         "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ReportListItem"
             },
-            "type": "array",
-            "title": "Items"
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
           }
         },
-        "type": "object",
         "required": [
           "total",
           "limit",
           "offset"
         ],
-        "title": "ReportListResponse"
+        "title": "ReportListResponse",
+        "type": "object"
       },
       "ResearchJobStatus": {
         "properties": {
-          "job_id": {
-            "type": "string",
-            "title": "Job Id"
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
           },
-          "query": {
-            "type": "string",
-            "title": "Query",
-            "default": ""
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "phase": {
-            "type": "string",
-            "title": "Phase",
-            "default": ""
-          },
-          "step": {
-            "type": "string",
-            "title": "Step",
-            "default": ""
-          },
-          "detail": {
-            "type": "string",
-            "title": "Detail",
-            "default": ""
-          },
-          "started_at": {
-            "type": "number",
-            "title": "Started At",
-            "default": 0.0
+          "attach_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attach To"
           },
           "completed_at": {
             "anyOf": [
@@ -3371,32 +1158,10 @@
             ],
             "title": "Completed At"
           },
-          "paused_at": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paused At"
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived",
-            "default": false
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
           },
           "error": {
             "anyOf": [
@@ -3409,7 +1174,32 @@
             ],
             "title": "Error"
           },
-          "attach_to": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "phase": {
+            "default": "",
+            "title": "Phase",
+            "type": "string"
+          },
+          "query": {
+            "default": "",
+            "title": "Query",
+            "type": "string"
+          },
+          "run_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -3418,47 +1208,37 @@
                 "type": "null"
               }
             ],
-            "title": "Attach To"
+            "title": "Run Id"
+          },
+          "started_at": {
+            "default": 0.0,
+            "title": "Started At",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "default": "",
+            "title": "Step",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "job_id",
           "status"
         ],
-        "title": "ResearchJobStatus"
+        "title": "ResearchJobStatus",
+        "type": "object"
       },
       "ResearchStartRequest": {
         "properties": {
-          "query": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Query"
-          },
-          "path_override": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "quick",
-                  "deep",
-                  "academic",
-                  "url_source",
-                  "applied"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path Override"
-          },
           "attach_to_run_id": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 64
+                "maxLength": 64,
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3466,11 +1246,68 @@
             ],
             "title": "Attach To Run Id"
           },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "legacy",
+                  "verified"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "path_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quick",
+                  "deep",
+                  "academic",
+                  "url_source",
+                  "applied"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Override"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "general",
+                  "academic",
+                  "applied",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "query": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
           "webhook_url": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 2048
+                "maxLength": 2048,
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3479,128 +1316,124 @@
             "title": "Webhook Url"
           }
         },
-        "type": "object",
         "required": [
           "query"
         ],
-        "title": "ResearchStartRequest"
+        "title": "ResearchStartRequest",
+        "type": "object"
       },
       "ResearchStartResponse": {
         "properties": {
           "job_id": {
-            "type": "string",
-            "title": "Job Id"
+            "title": "Job Id",
+            "type": "string"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "title": "Status",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "job_id",
           "status"
         ],
-        "title": "ResearchStartResponse"
+        "title": "ResearchStartResponse",
+        "type": "object"
       },
       "ResetRequest": {
         "properties": {
           "email": {
-            "type": "string",
             "maxLength": 254,
             "minLength": 3,
-            "title": "Email"
-          },
-          "token": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 10,
-            "title": "Token"
+            "title": "Email",
+            "type": "string"
           },
           "new_password": {
-            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "New Password"
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 256,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "email",
           "token",
           "new_password"
         ],
-        "title": "ResetRequest"
+        "title": "ResetRequest",
+        "type": "object"
       },
       "SearchHitItem": {
         "properties": {
           "artifact_id": {
-            "type": "string",
-            "title": "Artifact Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title",
-            "default": ""
+            "title": "Artifact Id",
+            "type": "string"
           },
           "authors": {
-            "type": "string",
+            "default": "",
             "title": "Authors",
-            "default": ""
-          },
-          "summary": {
-            "type": "string",
-            "title": "Summary",
-            "default": ""
+            "type": "string"
           },
           "score": {
-            "type": "number",
+            "default": 0.0,
             "title": "Score",
-            "default": 0.0
+            "type": "number"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "artifact_id"
         ],
-        "title": "SearchHitItem"
+        "title": "SearchHitItem",
+        "type": "object"
       },
       "SearchResponse": {
         "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitItem"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
           "q": {
-            "type": "string",
-            "title": "Q"
+            "title": "Q",
+            "type": "string"
           },
           "reports": {
             "items": {
               "$ref": "#/components/schemas/ReportListItem"
             },
-            "type": "array",
-            "title": "Reports"
-          },
-          "artifacts": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHitItem"
-            },
-            "type": "array",
-            "title": "Artifacts"
+            "title": "Reports",
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "q"
         ],
-        "title": "SearchResponse"
+        "title": "SearchResponse",
+        "type": "object"
       },
       "SessionUserResponse": {
         "properties": {
-          "user_id": {
-            "type": "string",
-            "title": "User Id"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
+          "auth_mode": {
+            "title": "Auth Mode",
+            "type": "string"
           },
           "display_name": {
             "anyOf": [
@@ -3613,72 +1446,81 @@
             ],
             "title": "Display Name"
           },
-          "auth_mode": {
-            "type": "string",
-            "title": "Auth Mode"
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "sso": {
+            "default": false,
+            "title": "Sso",
+            "type": "boolean"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "user_id",
           "email",
           "auth_mode"
         ],
-        "title": "SessionUserResponse"
+        "title": "SessionUserResponse",
+        "type": "object"
       },
       "ShareCreateRequest": {
         "properties": {
-          "run_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 4,
-            "title": "Run Id"
-          },
-          "with_emails": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 25,
-            "title": "With Emails"
-          },
           "expires_in_days": {
             "anyOf": [
               {
-                "type": "integer",
                 "maximum": 365.0,
-                "minimum": 1.0
+                "minimum": 1.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Expires In Days"
+          },
+          "run_id": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Run Id",
+            "type": "string"
+          },
+          "with_emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "title": "With Emails",
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "run_id"
         ],
-        "title": "ShareCreateRequest"
+        "title": "ShareCreateRequest",
+        "type": "object"
       },
       "ShareGrantInfo": {
         "properties": {
-          "user_id": {
-            "type": "string",
-            "title": "User Id"
-          },
           "email": {
-            "type": "string",
-            "title": "Email"
+            "title": "Email",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "user_id",
           "email"
         ],
-        "title": "ShareGrantInfo"
+        "title": "ShareGrantInfo",
+        "type": "object"
       },
       "ShareGrantsRequest": {
         "properties": {
@@ -3686,42 +1528,23 @@
             "items": {
               "type": "string"
             },
-            "type": "array",
             "maxItems": 25,
             "minItems": 1,
-            "title": "Emails"
+            "title": "Emails",
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "emails"
         ],
-        "title": "ShareGrantsRequest"
+        "title": "ShareGrantsRequest",
+        "type": "object"
       },
       "ShareInfo": {
         "properties": {
-          "share_id": {
-            "type": "string",
-            "title": "Share Id"
-          },
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
           "created_at": {
-            "type": "string",
-            "title": "Created At"
+            "title": "Created At",
+            "type": "string"
           },
           "expires_at": {
             "anyOf": [
@@ -3734,6 +1557,13 @@
             ],
             "title": "Expires At"
           },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/ShareGrantInfo"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
           "revoked_at": {
             "anyOf": [
               {
@@ -3745,31 +1575,13 @@
             ],
             "title": "Revoked At"
           },
-          "grants": {
-            "items": {
-              "$ref": "#/components/schemas/ShareGrantInfo"
-            },
-            "type": "array",
-            "title": "Grants"
-          }
-        },
-        "type": "object",
-        "required": [
-          "share_id",
-          "run_id",
-          "created_at"
-        ],
-        "title": "ShareInfo"
-      },
-      "SharedItem": {
-        "properties": {
-          "share_id": {
-            "type": "string",
-            "title": "Share Id"
-          },
           "run_id": {
-            "type": "string",
-            "title": "Run Id"
+            "title": "Run Id",
+            "type": "string"
+          },
+          "share_id": {
+            "title": "Share Id",
+            "type": "string"
           },
           "title": {
             "anyOf": [
@@ -3781,78 +1593,108 @@
               }
             ],
             "title": "Title"
-          },
-          "owner_email": {
-            "type": "string",
-            "title": "Owner Email"
-          },
-          "created_at": {
-            "type": "string",
-            "title": "Created At"
           }
         },
-        "type": "object",
+        "required": [
+          "share_id",
+          "run_id",
+          "created_at"
+        ],
+        "title": "ShareInfo",
+        "type": "object"
+      },
+      "SharedItem": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "owner_email": {
+            "title": "Owner Email",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "share_id": {
+            "title": "Share Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
         "required": [
           "share_id",
           "run_id",
           "owner_email",
           "created_at"
         ],
-        "title": "SharedItem"
+        "title": "SharedItem",
+        "type": "object"
       },
       "StatsResponse": {
         "properties": {
-          "reports": {
-            "type": "integer",
-            "title": "Reports",
-            "default": 0
-          },
           "artifacts": {
-            "type": "integer",
+            "default": 0,
             "title": "Artifacts",
-            "default": 0
+            "type": "integer"
+          },
+          "reports": {
+            "default": 0,
+            "title": "Reports",
+            "type": "integer"
           },
           "tags": {
-            "type": "integer",
+            "default": 0,
             "title": "Tags",
-            "default": 0
+            "type": "integer"
           }
         },
-        "type": "object",
-        "title": "StatsResponse"
+        "title": "StatsResponse",
+        "type": "object"
       },
       "TagBody": {
         "properties": {
           "tag": {
-            "type": "string",
             "maxLength": 64,
             "minLength": 1,
-            "title": "Tag"
+            "title": "Tag",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "tag"
         ],
-        "title": "TagBody"
+        "title": "TagBody",
+        "type": "object"
       },
       "TagInfo": {
         "properties": {
-          "tag": {
-            "type": "string",
-            "title": "Tag"
-          },
           "count": {
-            "type": "integer",
-            "title": "Count"
+            "title": "Count",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "tag",
           "count"
         ],
-        "title": "TagInfo"
+        "title": "TagInfo",
+        "type": "object"
       },
       "TagUpdateResponse": {
         "properties": {
@@ -3860,15 +1702,22 @@
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Tags"
+            "title": "Tags",
+            "type": "array"
           }
         },
-        "type": "object",
-        "title": "TagUpdateResponse"
+        "title": "TagUpdateResponse",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
           "loc": {
             "items": {
               "anyOf": [
@@ -3880,54 +1729,2259 @@
                 }
               ]
             },
-            "type": "array",
-            "title": "Location"
+            "title": "Location",
+            "type": "array"
           },
           "msg": {
-            "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "type": "string"
           },
           "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
+            "title": "Error Type",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "loc",
           "msg",
           "type"
         ],
-        "title": "ValidationError"
+        "title": "ValidationError",
+        "type": "object"
       },
       "VerifyRequest": {
         "properties": {
           "email": {
-            "type": "string",
             "maxLength": 254,
             "minLength": 3,
-            "title": "Email"
+            "title": "Email",
+            "type": "string"
           },
           "token": {
-            "type": "string",
             "maxLength": 256,
             "minLength": 10,
-            "title": "Token"
+            "title": "Token",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "email",
           "token"
         ],
-        "title": "VerifyRequest"
+        "title": "VerifyRequest",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Deep Research Library Web UI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/artifacts": {
+      "get": {
+        "operationId": "list_artifacts_api_artifacts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Artifacts",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/artifacts/{artifact_id}": {
+      "delete": {
+        "operationId": "delete_artifact_api_artifacts__artifact_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirm",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteArtifactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Artifact",
+        "tags": [
+          "library"
+        ]
+      },
+      "get": {
+        "operationId": "get_artifact_detail_api_artifacts__artifact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Artifact Detail",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/artifacts/{artifact_id}/image": {
+      "get": {
+        "description": "Serve an archived webpage-screenshot image artifact (kind=\"image\").",
+        "operationId": "get_artifact_image_api_artifacts__artifact_id__image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Artifact Image",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/artifacts/{artifact_id}/pdf": {
+      "get": {
+        "description": "Serve an archived PDF artifact (e.g. a paper PDF stored by the academic path).",
+        "operationId": "get_artifact_pdf_api_artifacts__artifact_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Artifact Pdf",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/arxiv/pdf": {
+      "post": {
+        "description": "On-demand: download + archive one arXiv paper PDF from a reference card.",
+        "operationId": "archive_cited_arxiv_pdf_api_arxiv_pdf_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArxivPdfBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArxivPdfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Cited Arxiv Pdf",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "operationId": "register_api_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/request-password-reset": {
+      "post": {
+        "operationId": "request_password_reset_api_auth_request_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Request Password Reset Api Auth Request Password Reset Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Password Reset",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "operationId": "resend_verification_api_auth_resend_verification_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resend Verification Api Auth Resend Verification Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resend Verification",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/reset": {
+      "post": {
+        "operationId": "reset_api_auth_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/status": {
+      "get": {
+        "description": "Auth probe that never 401s \u2014 used by the SPA's boot sequence.",
+        "operationId": "status_api_auth_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/verify": {
+      "post": {
+        "operationId": "verify_api_auth_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "operationId": "list_reports_api_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reports",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}": {
+      "delete": {
+        "operationId": "delete_report_api_reports__run_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirm",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Report",
+        "tags": [
+          "library"
+        ]
+      },
+      "get": {
+        "operationId": "get_report_detail_api_reports__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Detail",
+        "tags": [
+          "library"
+        ]
+      },
+      "patch": {
+        "description": "Rename a research report (updates its display name/title).\n\nThe web UI renders the report title from the markdown's first heading, so\nrename also rewrites that heading to keep the visible title in sync.",
+        "operationId": "rename_report_api_reports__run_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Report",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/bibliography": {
+      "get": {
+        "operationId": "get_report_bibliography_api_reports__run_id__bibliography_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Bibliography",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/bibliography/bib": {
+      "get": {
+        "operationId": "get_report_bibliography_bib_api_reports__run_id__bibliography_bib_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Bibliography Bib",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/glossary/markdown": {
+      "get": {
+        "operationId": "get_report_glossary_markdown_api_reports__run_id__glossary_markdown_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Glossary Markdown",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/markdown": {
+      "get": {
+        "operationId": "get_report_markdown_api_reports__run_id__markdown_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Markdown",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/merge": {
+      "post": {
+        "description": "Merge this report with the given others into one unified report.\n\nRuns inline (a single LLM call). Returns the new merged report's run_id.",
+        "operationId": "merge_report_api_reports__run_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeReportsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeReportsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Report",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/pdf": {
+      "get": {
+        "operationId": "get_report_pdf_api_reports__run_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Pdf",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/references": {
+      "delete": {
+        "description": "Remove a reference from a report.\n\nDeletes every citation matching the request's URL (or arXiv id) from the\nreport's `citations_json`, regenerates the markdown bibliography section,\nand \u2014 when the removed citation had a locally archived copy that no other\nreport still cites \u2014 removes that artifact (PDF/HTML + analysis) too.\nReturns the updated report detail so the UI can re-render.",
+        "operationId": "delete_report_reference_api_reports__run_id__references_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirm",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteReportReferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Report Reference",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/reports/{run_id}/tags": {
+      "delete": {
+        "operationId": "remove_report_tag_api_reports__run_id__tags_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Tag",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Report Tag",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "operationId": "add_report_tag_api_reports__run_id__tags_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Report Tag",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/research": {
+      "post": {
+        "operationId": "start_research_api_research_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Research",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs": {
+      "get": {
+        "operationId": "list_jobs_api_research_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResearchJobStatus"
+                  },
+                  "title": "Response List Jobs Api Research Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_status_api_research_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job Status",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}/abandon": {
+      "post": {
+        "operationId": "abandon_job_api_research_jobs__job_id__abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abandon Job",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_job_api_research_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Job",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}/pause": {
+      "post": {
+        "operationId": "pause_job_api_research_jobs__job_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Job",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}/resume": {
+      "post": {
+        "operationId": "resume_job_api_research_jobs__job_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Job",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/research/jobs/{job_id}/stream": {
+      "get": {
+        "operationId": "stream_job_api_research_jobs__job_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Job",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search_api_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/share/{token}": {
+      "get": {
+        "operationId": "read_share_by_token_api_share__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Share By Token",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/share/{token}/{asset}": {
+      "get": {
+        "operationId": "read_share_asset_by_token_api_share__token___asset__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pdf",
+                "markdown",
+                "bibliography",
+                "bibliography.bib",
+                "glossary.md"
+              ],
+              "title": "Asset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Share Asset By Token",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shared": {
+      "get": {
+        "operationId": "list_shared_with_me_api_shared_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SharedItem"
+                  },
+                  "title": "Response List Shared With Me Api Shared Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Shared With Me",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shared/{share_id}": {
+      "get": {
+        "operationId": "read_shared_report_api_shared__share_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Shared Report",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shared/{share_id}/{asset}": {
+      "get": {
+        "operationId": "read_shared_asset_api_shared__share_id___asset__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pdf",
+                "markdown",
+                "bibliography",
+                "bibliography.bib",
+                "glossary.md"
+              ],
+              "title": "Asset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Shared Asset",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares": {
+      "get": {
+        "operationId": "list_my_shares_api_shares_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShareInfo"
+                  },
+                  "title": "Response List My Shares Api Shares Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List My Shares",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "operationId": "create_share_api_shares_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Share",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/{share_id}": {
+      "delete": {
+        "operationId": "revoke_share_api_shares__share_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Share",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/{share_id}/grants": {
+      "post": {
+        "operationId": "add_share_grants_api_shares__share_id__grants_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareGrantsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Share Grants",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/{share_id}/grants/{grantee_user_id}": {
+      "delete": {
+        "operationId": "remove_share_grant_api_shares__share_id__grants__grantee_user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grantee_user_id",
+            "required": true,
+            "schema": {
+              "title": "Grantee User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Share Grant",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/{share_id}/rotate": {
+      "post": {
+        "operationId": "rotate_share_token_api_shares__share_id__rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "title": "Share Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Share Token",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "stats_api_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stats",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/tags": {
+      "get": {
+        "operationId": "list_tags_api_tags_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagInfo"
+                  },
+                  "title": "Response List Tags Api Tags Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tags",
+        "tags": [
+          "library"
+        ]
       }
     }
   }

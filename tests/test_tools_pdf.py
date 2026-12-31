@@ -71,6 +71,7 @@ async def test_extract_text_returns_real_pdf_text(tmp_path) -> None:
     _make_text_pdf(str(pdf_path))
 
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_extract_text", {"file_path": str(pdf_path)})
     assert res.error is None
@@ -80,8 +81,9 @@ async def test_extract_text_returns_real_pdf_text(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_extract_text_missing_file_returns_error() -> None:
+async def test_extract_text_missing_file_returns_error(tmp_path) -> None:
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_extract_text", {"file_path": "/nonexistent/x.pdf"})
     assert res.error is not None
@@ -89,8 +91,9 @@ async def test_extract_text_missing_file_returns_error() -> None:
 
 
 @pytest.mark.asyncio
-async def test_extract_text_empty_path_returns_error() -> None:
+async def test_extract_text_empty_path_returns_error(tmp_path) -> None:
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_extract_text", {"file_path": ""})
     assert res.error is not None
@@ -106,6 +109,7 @@ async def test_extract_text_sparseness_triggers_pdfplumber_fallback(tmp_path) ->
     pdf_path.write_bytes(body)
 
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_extract_text", {"file_path": str(pdf_path)})
     assert res.error is None
@@ -154,6 +158,7 @@ async def test_render_returns_clean_error_when_pdf_vision_disabled(tmp_path) -> 
     """When pdf_vision.enabled=False, pdf_render_pages isn't registered at all
     (pdf_extract_text IS still registered since it needs no poppler)."""
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     cfg.pdf_vision.enabled = False
     reg = await build_tool_registry(cfg)
     # extract text is still available
@@ -166,8 +171,9 @@ async def test_render_returns_clean_error_when_pdf_vision_disabled(tmp_path) -> 
 
 
 @pytest.mark.asyncio
-async def test_render_missing_file_returns_error() -> None:
+async def test_render_missing_file_returns_error(tmp_path) -> None:
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_render_pages", {"file_path": "/nonexistent/y.pdf"})
     # Either FileNotFoundError or poppler-related runtime; in both cases `error`
@@ -207,6 +213,7 @@ async def test_render_poppler_missing_returns_install_hint(monkeypatch, tmp_path
     monkeypatch.setattr(pdf_tool, "_sync_render", _raise_with_poppler_msg)
 
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_render_pages", {"file_path": str(pdf_path)})
     assert res.error is not None
@@ -240,6 +247,7 @@ async def test_render_assembles_json_data_urls(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(pdf_tool, "_sync_render", _fake_sync_render)
 
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     cfg.pdf_vision.max_dim = 64  # speed up the resize
     cfg.pdf_vision.jpeg_quality = 50
     reg = await build_tool_registry(cfg)
@@ -264,6 +272,7 @@ async def test_render_empty_pages_result_returns_empty_payload(monkeypatch, tmp_
 
     monkeypatch.setattr(pdf_tool, "_sync_render", _empty_render)
     cfg = AgentTopConfig()
+    cfg.pdf_vision.allowed_pdf_roots = [str(tmp_path)]
     reg = await build_tool_registry(cfg)
     res = await reg.call("pdf_render_pages", {"file_path": str(pdf_path)})
     assert res.error is None

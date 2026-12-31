@@ -43,6 +43,7 @@ from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolRegistry, ToolResult
 from deep_research.state import BLOCKED_PREFIX, Citation, ToolName
 from deep_research.tools.fetch_page import detect_challenge_vendor
+from deep_research.tools.url_policy import URLPolicyError, validate_public_url
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +242,9 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
     cfg = config.browser
     command = cfg.mcp_command
     args = list(cfg.mcp_args)
+    blocked = [o.strip() for o in cfg.blocked_origins if o.strip()]
+    if blocked and "--blocked-origins" not in args:
+        args.extend(["--blocked-origins", ";".join(blocked)])
 
     # Hold the MCP client in a single-slot list so the local closures can
     # mutate it without `nonlocal` declarations.
@@ -309,8 +313,21 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         return _mcp_result_to_tool_result(result, mcp_name, arguments)
 
     async def _navigate(url: str, **_: Any) -> ToolResult:
+        if not cfg.allow_navigation:
+            return ToolResult(
+                content="",
+                error=(
+                    "browser navigation is disabled by default "
+                    "(browser.allow_navigation=false); enable only for trusted "
+                    "network deployments"
+                ),
+            )
         if not url or not url.startswith(("http://", "https://")):
             return ToolResult(content="", error=f"invalid url: {url!r}")
+        try:
+            await validate_public_url(url)
+        except URLPolicyError as e:
+            return ToolResult(content="", error=f"URL_POLICY: {e}")
         result = await _invoke("browser_navigate", {"url": url})
         if result.error:
             return result

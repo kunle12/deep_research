@@ -22,6 +22,8 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
+
 from deep_research.config import AgentTopConfig, LLMRole
 from deep_research.library.render_archive import archive_html_source
 from deep_research.library.writer import LibraryWriter, NullLibraryWriter
@@ -41,6 +43,11 @@ from deep_research.tools.url_classifier import (
     UrlType,
     classify_url,
     extract_arxiv_id,
+)
+from deep_research.tools.url_policy import (
+    URLPolicyError,
+    make_policy_transport,
+    validate_public_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -235,18 +242,24 @@ async def _download_pdf_to_cache(
     import hashlib
     import os
 
-    import httpx
-
     digest = hashlib.sha256(url.encode()).hexdigest()[:16]
     default_cache = Path(os.path.expanduser("~/.cache/deep_research/pdfs"))
     tmp_dir = Path(cache_dir).resolve() if cache_dir else default_cache
     tmp_pdf = tmp_dir / f"{digest}.pdf"
+    try:
+        await validate_public_url(url)
+    except URLPolicyError as exc:
+        return f"(URL_POLICY: {exc})", None
     # Disk ops are blocking — run them off the event loop.
     if await asyncio.to_thread(_pdf_cache_hit, tmp_dir, tmp_pdf):
         return tmp_pdf, None
     try:
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as c:
-            resp = await c.get(url)
+        async with httpx.AsyncClient(
+            timeout=60.0,
+            follow_redirects=False,
+            transport=make_policy_transport(),
+        ) as c:
+            resp = await _public_redirect_get(c, url)
             resp.raise_for_status()
         if size_limit_mb and len(resp.content) > size_limit_mb * 1024 * 1024:
             return (
@@ -254,7 +267,19 @@ async def _download_pdf_to_cache(
                 f"{size_limit_mb:.1f} MB)",
                 None,
             )
-        await asyncio.to_thread(tmp_pdf.write_bytes, resp.content)
+        if not resp.content.startswith(b"%PDF-") or b"%%EOF" not in resp.content:
+            return f"(download from {url} is not a valid PDF: missing header/trailer)", None
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        import tempfile
+
+        fd, tmp = tempfile.mkstemp(dir=str(tmp_dir), suffix=".pdf.tmp")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(resp.content)
+            os.replace(tmp, tmp_pdf)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
         return tmp_pdf, None
     except httpx.HTTPStatusError as e:
         if archive_fallback and not _is_archive_url(url):
@@ -283,21 +308,57 @@ async def _download_archived_pdf(
     the capture is a real PDF; returns None otherwise (no capture, HTML
     snapshot, oversized capture, or archive.org itself failing).
     """
+    import os
+
     import httpx
 
     wayback_url = _wayback_url(url)
     try:
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as c:
-            wr = await c.get(wayback_url)
+        async with httpx.AsyncClient(
+            timeout=60.0,
+            follow_redirects=False,
+            transport=make_policy_transport(),
+        ) as c:
+            wr = await _public_redirect_get(c, wayback_url)
             wr.raise_for_status()
-            if not wr.content.startswith(b"%PDF-"):
+            if not wr.content.startswith(b"%PDF-") or b"%%EOF" not in wr.content:
                 return None
             if size_limit_mb and len(wr.content) > size_limit_mb * 1024 * 1024:
                 return None
-            await asyncio.to_thread(tmp_pdf.write_bytes, wr.content)
+            import tempfile
+
+            tmp_pdf.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=str(tmp_pdf.parent), suffix=".pdf.tmp")
+            try:
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(wr.content)
+                os.replace(tmp, tmp_pdf)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
             return str(wr.url)
     except Exception:
         return None
+
+
+async def _public_redirect_get(client: httpx.AsyncClient, url: str) -> httpx.Response:
+    """GET with manual redirects; every hop must satisfy the shared policy."""
+    from urllib.parse import urljoin
+
+    current = url
+    for hop in range(6):
+        await validate_public_url(current)
+        resp = await client.get(current)
+        if resp.is_redirect:
+            if hop >= 5:
+                raise URLPolicyError("too many redirects")
+            location = resp.headers.get("location")
+            if not location:
+                raise URLPolicyError("redirect has no Location")
+            current = urljoin(current, location)
+            continue
+        return resp
+    raise URLPolicyError("too many redirects")
 
 
 async def _fetch_html_source(

@@ -7,6 +7,7 @@ the post-processing utilities.
 from __future__ import annotations
 
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from deep_research.state import Citation, CitationGraph, PaperNode
 
@@ -23,7 +24,30 @@ def normalize_url(url: str) -> str:
     u = (url or "").strip().strip("<>")
     u = u.rstrip(".,;:!?)]}>\"'")
     u = u.rstrip("/")
-    return u.lower()
+    try:
+        parts = urlsplit(u)
+    except ValueError:
+        return u.lower()
+    if parts.scheme.lower() not in {"http", "https"} or not parts.netloc:
+        return u.lower()
+    host = parts.netloc.lower()
+    # Canonicalize trivial host/port variants while keeping the authority
+    # syntax valid.
+    if host.endswith(":80") and parts.scheme.lower() == "http":
+        host = host[:-3]
+    elif host.endswith(":443") and parts.scheme.lower() == "https":
+        host = host[:-4]
+    query_pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [
+        (k, v)
+        for k, v in query_pairs
+        if not k.lower().startswith("utm_")
+        and k.lower() not in {"gclid", "fbclid", "mc_cid", "mc_eid", "igshid"}
+    ]
+    query = urlencode(kept, doseq=True)
+    return urlunsplit(
+        (parts.scheme.lower(), host, parts.path.rstrip("/").lower(), query, "")
+    )
 
 
 def extract_urls_from_markdown(markdown: str) -> dict[str, str]:

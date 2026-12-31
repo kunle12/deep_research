@@ -54,6 +54,8 @@ def _reject_private_url(url: str) -> bool:
 class ResearchStartRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     path_override: Literal["quick", "deep", "academic", "url_source", "applied"] | None = None
+    profile: Literal["auto", "general", "academic", "applied", "mixed"] | None = None
+    engine: Literal["legacy", "verified"] | None = None
     attach_to_run_id: str | None = Field(default=None, max_length=64)
     webhook_url: str | None = Field(default=None, max_length=2048)
 
@@ -156,6 +158,8 @@ async def start_research(body: ResearchStartRequest, request: Request):
         attach_to=body.attach_to_run_id,
         webhook_url=body.webhook_url,
         user_id=user.user_id,
+        profile=body.profile,
+        engine=body.engine,
     )
     if job is None:
         raise HTTPException(

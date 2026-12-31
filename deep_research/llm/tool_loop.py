@@ -12,10 +12,12 @@ Implements:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import time
 from collections.abc import Awaitable
+from pathlib import Path
 from typing import Any, Protocol
 
 from deep_research.llm.tokens import count_message_tokens
@@ -29,6 +31,9 @@ _DEFAULT_TOOL_TIMEOUT_S: float = 120.0
 # history. Prevents a single large tool result (e.g. full PDF text extraction)
 # from blowing the context window in one shot.
 _MAX_TOOL_RESULT_CHARS: int = 12000
+# Model-facing schemas omit these tools; model callers cannot invoke them.
+# Internal maintenance/test callers can use call_internal.
+_MODEL_HIDDEN_TOOLS: set[str] = {"browser_evaluate"}
 
 
 class ToolResult:
@@ -46,6 +51,8 @@ class ToolResult:
         *,
         raw_html: str | None = None,
         pdf_path: str | None = None,
+        source_id: str | None = None,
+        document_id: str | None = None,
     ) -> None:
         self.content = content
         self.citations = citations or []
@@ -55,6 +62,9 @@ class ToolResult:
         # These are never serialized into the LLM's tool message.
         self.raw_html = raw_html
         self.pdf_path = pdf_path
+        # Out-of-band snapshot identifier assigned by SourceTrackingRegistry.
+        self.source_id = source_id
+        self.document_id = document_id
 
     def to_json(self, max_chars: int = _MAX_TOOL_RESULT_CHARS) -> str:
         # The OpenAI tool-message role expects a string content; we send JSON.
@@ -94,10 +104,50 @@ class ToolRegistry:
         # page) from monopolising the researcher's overall time budget.
         # Override via `set_tool_timeout()`; default is conservative.
         self._tool_timeout_s: float = _DEFAULT_TOOL_TIMEOUT_S
+        # Managed PDF roots and document IDs. Paths from models are accepted
+        # only when canonical and contained in one of these configured roots.
+        self._document_roots: list[Path] = []
+        self._documents: dict[str, str] = {}
 
     def set_tool_timeout(self, seconds: float) -> None:
         """Override the per-tool-call hard timeout. Use `float("inf")` to disable."""
         self._tool_timeout_s = seconds
+
+    def set_document_roots(self, roots: list[str | Path]) -> None:
+        resolved: list[Path] = []
+        for root in roots:
+            try:
+                p = Path(root).expanduser().resolve()
+            except (OSError, RuntimeError):
+                continue
+            if p not in resolved:
+                resolved.append(p)
+        self._document_roots = resolved
+
+    def validate_document_path(self, path: str | Path) -> Path:
+        """Resolve a trusted/system path and require containment + PDF magic."""
+        try:
+            p = Path(path).expanduser().resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(f"PDF file not found: {path}") from exc
+        if not any(p.is_relative_to(root) for root in self._document_roots):
+            raise ValueError("PDF path is outside allowed document roots")
+        if not p.is_file():
+            raise ValueError(f"PDF file not found: {path}")
+        return p
+
+    def register_document(self, path: str | Path) -> str:
+        p = self.validate_document_path(path)
+        digest = hashlib.sha256(str(p).encode()).hexdigest()[:20]
+        document_id = f"doc_{digest}"
+        self._documents[document_id] = str(p)
+        return document_id
+
+    def resolve_document(self, document_id: str) -> Path:
+        raw = self._documents.get(document_id or "")
+        if not raw:
+            raise ValueError("unknown document_id for this run")
+        return self.validate_document_path(raw)
 
     async def close(self) -> None:
         """Close any async resources held by tools (e.g., browser MCP)."""
@@ -136,7 +186,11 @@ class ToolRegistry:
         return list(self._tools.keys())
 
     def schemas(self) -> list[dict]:
-        return list(self._schemas)
+        return [
+            s
+            for s in self._schemas
+            if s.get("function", {}).get("name") not in _MODEL_HIDDEN_TOOLS
+        ]
 
     def set_concurrency(self, n: int) -> None:
         self._semaphore = asyncio.Semaphore(n)
@@ -145,6 +199,8 @@ class ToolRegistry:
         func = self._tools.get(name)
         if func is None:
             return ToolResult(content="", error=f"unknown tool: {name}")
+        if name in _MODEL_HIDDEN_TOOLS:
+            return ToolResult(content="", error=f"tool {name} is not available to model callers")
 
         # Run under the registry-wide semaphore if configured
         async def _run() -> ToolResult:
@@ -196,13 +252,37 @@ class ToolRegistry:
         """
         return await self._run_guarded(name, arguments, acquire_semaphore=False)
 
+    async def call_callable(
+        self,
+        name: str,
+        func: ToolFunc,
+        arguments: dict[str, Any],
+        *,
+        acquire_semaphore: bool = False,
+    ) -> ToolResult:
+        """Run a scoped/extra callable with the registry's same timeout guard."""
+        return await self._run_guarded_callable(
+            name, func, arguments, acquire_semaphore=acquire_semaphore
+        )
+
     async def _run_guarded(
         self, name: str, arguments: dict[str, Any], *, acquire_semaphore: bool
     ) -> ToolResult:
         func = self._tools.get(name)
         if func is None:
             return ToolResult(content="", error=f"unknown tool: {name}")
+        return await self._run_guarded_callable(
+            name, func, arguments, acquire_semaphore=acquire_semaphore
+        )
 
+    async def _run_guarded_callable(
+        self,
+        name: str,
+        func: ToolFunc,
+        arguments: dict[str, Any],
+        *,
+        acquire_semaphore: bool,
+    ) -> ToolResult:
         # Run under the registry-wide semaphore if configured
         async def _run() -> ToolResult:
             try:
@@ -239,10 +319,27 @@ class ToolRegistry:
                     error=f"tool {name} timed out after {self._tool_timeout_s:.1f}s",
                 )
 
-        if acquire_semaphore and self._semaphore is not None:
-            async with self._semaphore:
-                return await _guarded()
-        return await _guarded()
+        async def _with_slot() -> ToolResult:
+            if acquire_semaphore and self._semaphore is not None:
+                async with self._semaphore:
+                    return await _run()
+            return await _run()
+
+        # ONE absolute deadline covers queue wait, the call, retries, and
+        # nested work. A caller that waited on the semaphore does not receive a
+        # fresh timeout after admission.
+        if self._tool_timeout_s == float("inf"):
+            return await _with_slot()
+        try:
+            return await asyncio.wait_for(_with_slot(), timeout=self._tool_timeout_s)
+        except TimeoutError:
+            logger.warning(
+                "tool %s exceeded per-call timeout %.1fs", name, self._tool_timeout_s
+            )
+            return ToolResult(
+                content="",
+                error=f"tool {name} timed out after {self._tool_timeout_s:.1f}s",
+            )
 
 
 class ScopedToolRegistry:
@@ -279,11 +376,25 @@ class ScopedToolRegistry:
     async def call(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         if name in self._extra_tools:
             try:
-                return await self._extra_tools[name](**arguments)
+                return await self._parent.call_callable(
+                    name,
+                    self._extra_tools[name],
+                    arguments,
+                    acquire_semaphore=False,
+                )
             except Exception as e:
                 logger.exception("scoped tool %s raised", name)
                 return ToolResult(content="", error=f"{type(e).__name__}: {e}")
         return await self._parent.call(name, arguments)
+
+    def validate_document_path(self, path: str | Path) -> Path:
+        return self._parent.validate_document_path(path)
+
+    def register_document(self, path: str | Path) -> str:
+        return self._parent.register_document(path)
+
+    def resolve_document(self, document_id: str) -> Path:
+        return self._parent.resolve_document(document_id)
 
 
 # ---------------------------------------------------------------------------
@@ -507,15 +618,22 @@ async def run_with_tools(
         tasks = []
         for tc in msg.tool_calls:
             name = tc.function.name
+            parse_error: str | None = None
+            args: Any = None
             try:
                 args = json.loads(tc.function.arguments or "{}")
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, TypeError) as exc:
+                parse_error = f"invalid JSON arguments: {exc}"
                 logger.warning("tool %s: malformed JSON arguments: %r", name, tc.function.arguments)
-                args = {}
             if not isinstance(args, dict):
+                parse_error = "tool arguments must be a JSON object"
                 logger.warning("tool %s: arguments are not a dict: %r", name, type(args).__name__)
-                args = {}
-            tasks.append((tc, args, tools.call(name, args)))
+
+            async def _invalid(error: str = parse_error or "invalid arguments") -> ToolResult:
+                return ToolResult(content="", error=error)
+
+            coro = _invalid() if parse_error else tools.call(name, args)
+            tasks.append((tc, args if isinstance(args, dict) else {}, coro))
 
         if tasks:
             tool_t0 = time.monotonic()

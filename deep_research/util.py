@@ -52,6 +52,11 @@ _PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 _PROMPT_CACHE: dict[str, str] = {}
 
 
+def prompt_dir() -> Path:
+    """Public accessor for the prompt-template directory."""
+    return _PROMPTS_DIR
+
+
 def load_prompt_template(name: str) -> str:
     """Load ``prompts/<name>.txt`` once and cache it. Blocking file read, so
     async callers should wrap in ``asyncio.to_thread`` on a cold start."""

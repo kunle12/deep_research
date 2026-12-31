@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from openai import AsyncOpenAI
 
 from deep_research.config import LLMConfig
+from deep_research.llm.gate import GatedLLMClient, get_process_llm_gate
 
 
 class LLMClient:
@@ -27,25 +28,31 @@ class LLMClient:
     def __init__(self, cfg: LLMConfig) -> None:
         self._cfg = cfg
         self._client: AsyncOpenAI | None = None
+        self._gated: GatedLLMClient | None = None
 
-    def get(self) -> AsyncOpenAI:
-        if self._client is None:
+    def get(self) -> AsyncOpenAI | GatedLLMClient:
+        if self._gated is None:
             raise RuntimeError("LLMClient used outside of `async with` context")
-        return self._client
+        return self._gated
 
-    async def __aenter__(self) -> AsyncOpenAI:
-        self._client = AsyncOpenAI(
+    async def __aenter__(self) -> GatedLLMClient:
+        raw = AsyncOpenAI(
             base_url=self._cfg.base_url,
             api_key=self._cfg.api_key,
             timeout=self._cfg.timeout_s,
-            max_retries=2,
+            max_retries=self._cfg.max_retries,
         )
-        return self._client
+        self._client = raw
+        self._gated = GatedLLMClient(
+            raw, get_process_llm_gate(self._cfg.max_concurrent_requests)
+        )
+        return self._gated
 
     async def __aexit__(self, exc_type, exc, tb) -> None:
         if self._client is not None:
             await self._client.close()
             self._client = None
+            self._gated = None
 
 
 @asynccontextmanager

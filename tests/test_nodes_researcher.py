@@ -242,8 +242,9 @@ class TestResearch:
 
         reg = ToolRegistry()
         _, cites, _, _ = await research(_sub_q(), client, "m", reg)
-        assert len(cites) == 1
-        assert cites[0].url == "https://ref"
+        # Parsing still reads the JSON, but a model-listed URL with no matching
+        # tool-returned candidate is not provenance and is dropped.
+        assert cites == []
 
     @pytest.mark.asyncio
     async def test_non_json_fallback(self) -> None:
@@ -378,7 +379,7 @@ class TestCitationGating:
 
     @pytest.mark.asyncio
     async def test_keeps_json_listed_citations(self) -> None:
-        """Citations the model explicitly listed in its final JSON survive."""
+        """A JSON-listed URL without tool provenance must not create a citation."""
         payload = json.dumps(
             {
                 "answer": "Answer text.",
@@ -396,17 +397,17 @@ class TestCitationGating:
         _, cites, _, _ = await research(
             _sub_q(), client=_fake_client_always(payload), model="m", tools=reg
         )
-        assert [c.url for c in cites] == ["https://listed"]
+        assert cites == []
 
     @pytest.mark.asyncio
     async def test_synthesizes_citation_for_referenced_url(self) -> None:
-        """A URL referenced in the answer with no citation object gets one."""
+        """A prose URL with no tool-returned candidate must not become a citation."""
         payload = json.dumps({"answer": "See <https://novel.example/doc>."})
         reg = ToolRegistry()
         _, cites, _, _ = await research(
             _sub_q(), client=_fake_client_always(payload), model="m", tools=reg
         )
-        assert [c.url for c in cites] == ["https://novel.example/doc"]
+        assert cites == []
 
     @pytest.mark.asyncio
     async def test_caps_runaway_citation_lists(self) -> None:

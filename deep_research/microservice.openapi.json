@@ -21,6 +21,21 @@
             "title": "Config Path",
             "type": "string"
           },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "legacy",
+                  "verified"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
           "path_override": {
             "anyOf": [
               {
@@ -38,6 +53,24 @@
               }
             ],
             "title": "Path Override"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "general",
+                  "academic",
+                  "applied",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
           },
           "query": {
             "title": "Query",
@@ -60,10 +93,39 @@
             "title": "Citations",
             "type": "array"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "engine": {
+            "default": "legacy",
+            "title": "Engine",
+            "type": "string"
+          },
           "iterations": {
             "default": 0,
             "title": "Iterations",
             "type": "integer"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
           },
           "markdown": {
             "title": "Markdown",
@@ -72,6 +134,26 @@
           "path": {
             "title": "Path",
             "type": "string"
+          },
+          "profile": {
+            "default": "",
+            "title": "Profile",
+            "type": "string"
+          },
+          "unsupported_claim_count": {
+            "default": 0,
+            "title": "Unsupported Claim Count",
+            "type": "integer"
+          },
+          "verification_status": {
+            "default": "not_applied",
+            "title": "Verification Status",
+            "type": "string"
+          },
+          "verified_claim_count": {
+            "default": 0,
+            "title": "Verified Claim Count",
+            "type": "integer"
           }
         },
         "required": [

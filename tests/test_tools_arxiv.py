@@ -236,7 +236,7 @@ async def test_arxiv_download_pdf_downloads_to_cache(tmp_path) -> None:
     cfg = AgentTopConfig()
     cfg.arxiv.request_delay_s = 0.0
     cfg.arxiv.pdf_cache_dir = str(tmp_path / "arxiv_pdfs")
-    pdf_bytes = b"%PDF-1.5 fake content"
+    pdf_bytes = b"%PDF-1.5 fake content\n%%EOF\n"
 
     respx.get("https://arxiv.org/pdf/2401.12345.pdf").mock(
         return_value=httpx.Response(
@@ -250,10 +250,11 @@ async def test_arxiv_download_pdf_downloads_to_cache(tmp_path) -> None:
     # The returned path should exist on disk and contain our PDF bytes
     from pathlib import Path
 
-    p = Path(res.content)
+    p = Path(res.content.splitlines()[0])
     assert p.exists()
     assert p.read_bytes() == pdf_bytes
-    # Filename is the version-stripped, sanitized id
+    assert "document_id: doc_" in res.content
+    # Filename is the sanitized id
     assert p.name == "2401.12345.pdf"
 
 
@@ -267,13 +268,13 @@ async def test_arxiv_download_pdf_cache_hit(tmp_path) -> None:
 
     cache_dir = Path(cfg.arxiv.pdf_cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    (cache_dir / "2401.12345.pdf").write_bytes(b"%PDF already here")
+    (cache_dir / "2401.12345v3.pdf").write_bytes(b"%PDF-1.4 already here\n%%EOF\n")
 
     reg = await build_tool_registry(cfg)
     res = await reg.call("arxiv_download_pdf", {"arxiv_id": "2401.12345v3"})
     assert res.error is None
-    # Returns the path; version stripped so it reuses the existing 2401.12345.pdf
-    assert res.content.endswith("2401.12345.pdf")
+    # An explicit version is keyed separately and cannot alias the latest slot.
+    assert res.content.splitlines()[0].endswith("2401.12345v3.pdf")
 
 
 @pytest.mark.asyncio

@@ -11,6 +11,7 @@ import logging
 
 from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolRegistry
+from deep_research.tools.provider_quota import ProviderQuota
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,15 @@ async def build_tool_registry(config: AgentTopConfig) -> ToolRegistry:
     """
     reg = ToolRegistry()
     reg.set_concurrency(config.agent.max_concurrent_tools)
+    reg.provider_quota = ProviderQuota()
+    reg.set_document_roots(
+        [
+            *config.pdf_vision.allowed_pdf_roots,
+            config.arxiv.pdf_cache_dir,
+            config.fetch_page.cache_dir,
+            config.pdl.root_dir,
+        ]
+    )
     if config.agent.tool_timeout_s > 0:
         reg.set_tool_timeout(config.agent.tool_timeout_s)
     else:
@@ -67,6 +77,11 @@ async def build_tool_registry(config: AgentTopConfig) -> ToolRegistry:
         from deep_research.tools import scholar
 
         await scholar.register(reg, config)
+
+    if config.research.scholarly.enabled:
+        from deep_research.tools import scholarly
+
+        await scholarly.register(reg, config)
 
     if config.blog_search.enabled:
         from deep_research.tools import blog_search

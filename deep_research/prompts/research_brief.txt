@@ -1,0 +1,14 @@
+Create a research brief for the original user query below.
+
+Original query (must remain verbatim as original_query): {query}
+Resolved research profile: {profile}
+Profile policy: {policy}
+
+Return one JSON object and nothing else:
+{"original_query": "...", "intent": "explain|compare|evaluate|decide|review|implement", "profile": "{profile}", "scope": "...", "time_window": "...", "jurisdiction": "...", "must_cover_facets": ["..."], "exclusions": ["..."], "audience": "...", "evidence_standard": "...", "deliverable": "...", "insufficient_if": ["..."]}
+
+Rules:
+- Keep the original query verbatim; never replace it with a more convenient question.
+- must_cover_facets are the independently checkable parts a satisfactory answer must address.
+- State what evidence would make the answer insufficient.
+- Do not answer the question or assert facts.

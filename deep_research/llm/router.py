@@ -16,6 +16,7 @@ endpoint cannot repeatedly eat the researcher's wall-clock budget.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,14 @@ from typing import Any
 from openai import AsyncOpenAI, BadRequestError, UnprocessableEntityError
 
 from deep_research.config import LLMConfig, LLMRole
+from deep_research.llm.gate import (
+    GatedLLMClient,
+    ProcessLLMGate,
+    estimate_call_tokens,
+    get_process_llm_gate,
+    response_usage,
+)
+from deep_research.research.runtime import BudgetExceeded, RunBudgetTracker
 
 logger = logging.getLogger(__name__)
 
@@ -66,19 +75,65 @@ class FallbackClient:
         primary: AsyncOpenAI,
         primary_model: str,
         breaker: _SecondaryBreaker | None = None,
+        gate: ProcessLLMGate | None = None,
+        budget: RunBudgetTracker | None = None,
     ) -> None:
         self._secondary = secondary
         self._primary = primary
         self._primary_model = primary_model
         self._breaker = breaker if breaker is not None else _SecondaryBreaker()
+        self._gate = gate
+        self._budget = budget
         self.chat = _ChatNamespace(self)
 
     async def _create(self, **kwargs: Any) -> Any:
+        reserved = 0
+        actual_prompt = 0
+        actual_completion = 0
+        got_response = False
+        if self._budget is not None:
+            # One logical call includes the secondary attempt and primary fallback.
+            reserved = estimate_call_tokens(kwargs)
+            await self._budget.charge_llm(1, estimated_tokens=reserved)
+            timeout_s: float | None = self._budget.remaining_s
+        else:
+            timeout_s = None
+        try:
+            if self._gate is not None:
+                await self._gate.acquire(timeout_s)
+            try:
+                if self._budget is not None:
+                    remaining = self._budget.remaining_s
+                    if remaining <= 0:
+                        self._budget.exhausted = True
+                        raise BudgetExceeded("run deadline expired before fallback LLM call")
+                    resp = await asyncio.wait_for(
+                        self._create_ungated(kwargs), timeout=remaining
+                    )
+                else:
+                    resp = await self._create_ungated(kwargs)
+            finally:
+                if self._gate is not None:
+                    await self._gate.release()
+            actual_prompt, actual_completion = response_usage(resp)
+            got_response = True
+            if self._budget is not None:
+                await self._budget.reconcile_tokens(
+                    reserved, actual_prompt, actual_completion
+                )
+                reserved = 0
+            return resp
+        finally:
+            if self._budget is not None and reserved:
+                await self._budget.reconcile_tokens(
+                    reserved,
+                    actual_prompt if got_response else 0,
+                    actual_completion if got_response else 0,
+                )
+
+    async def _create_ungated(self, kwargs: dict[str, Any]) -> Any:
         breaker = self._breaker
         if breaker.failed:
-            # Circuit open — the secondary already proved unreachable this run.
-            # Go straight to the primary instead of waiting out the secondary's
-            # timeout again on every call.
             kwargs = dict(kwargs)
             kwargs["model"] = self._primary_model
             return await self._primary.chat.completions.create(**kwargs)
@@ -151,19 +206,37 @@ class LLMRouter:
             resp = await r.client.chat.completions.create(model=r.model, ...)
     """
 
-    def __init__(self, cfg: LLMConfig) -> None:
+    def __init__(
+        self,
+        cfg: LLMConfig,
+        *,
+        budget: RunBudgetTracker | None = None,
+        gate: ProcessLLMGate | None = None,
+    ) -> None:
         self._cfg = cfg
+        self._budget = budget
+        self._gate = gate
         self._primary: AsyncOpenAI | None = None
         self._secondary: AsyncOpenAI | None = None
+        self._vision: AsyncOpenAI | None = None
         self._breaker = _SecondaryBreaker()
+        self.models_used: dict[str, str] = {}
 
     async def __aenter__(self) -> LLMRouter:
+        self._gate = self._gate or get_process_llm_gate(self._cfg.max_concurrent_requests)
         self._primary = AsyncOpenAI(
             base_url=self._cfg.base_url,
             api_key=self._cfg.api_key,
             timeout=self._cfg.timeout_s,
-            max_retries=2,
+            max_retries=self._cfg.max_retries,
         )
+        if self._cfg.vision_api_key and self._cfg.vision_api_key != self._cfg.api_key:
+            self._vision = AsyncOpenAI(
+                base_url=self._cfg.base_url,
+                api_key=self._cfg.vision_api_key,
+                timeout=self._cfg.timeout_s,
+                max_retries=self._cfg.max_retries,
+            )
         sec = self._cfg.secondary
         if self._cfg.secondary_enabled and sec is not None:
             # Fresh breaker per session; the secondary client uses max_retries=0
@@ -186,10 +259,19 @@ class LLMRouter:
         if self._secondary is not None:
             await self._secondary.close()
             self._secondary = None
+        if self._vision is not None:
+            await self._vision.close()
+            self._vision = None
         self._breaker = _SecondaryBreaker()
 
     @property
-    def primary(self) -> AsyncOpenAI:
+    def primary(self) -> GatedLLMClient:
+        if self._primary is None:
+            raise RuntimeError("LLMRouter used outside of `async with` context")
+        return GatedLLMClient(self._primary, self._gate, self._budget)
+
+    @property
+    def _raw_primary(self) -> AsyncOpenAI:
         if self._primary is None:
             raise RuntimeError("LLMRouter used outside of `async with` context")
         return self._primary
@@ -206,10 +288,15 @@ class LLMRouter:
         the secondary when it is configured and the role is covered by its
         `roles` list (None = all text roles), else to the primary text model.
         """
-        primary = self.primary
+        primary = self._raw_primary
         if has_images:
+            vision_client = self._vision or primary
+            self.models_used[role.value] = self._cfg.vision_model
             return ResolvedLLM(
-                primary, self._cfg.vision_model, self._cfg.max_context_tokens, "primary"
+                GatedLLMClient(vision_client, self._gate, self._budget),
+                self._cfg.vision_model,
+                self._cfg.max_context_tokens,
+                "primary",
             )
         sec = self._cfg.secondary
         if (
@@ -223,10 +310,17 @@ class LLMRouter:
                 primary,
                 self._cfg.text_model,
                 breaker=self._breaker,
+                gate=self._gate,
+                budget=self._budget,
             )
+            self.models_used[role.value] = sec.model
             return ResolvedLLM(client, sec.model, sec.max_context_tokens, "secondary")
+        self.models_used[role.value] = self._cfg.text_model
         return ResolvedLLM(
-            primary, self._cfg.text_model, self._cfg.max_context_tokens, "primary"
+            GatedLLMClient(primary, self._gate, self._budget),
+            self._cfg.text_model,
+            self._cfg.max_context_tokens,
+            "primary",
         )
 
 

@@ -255,6 +255,64 @@ configured, the academic path falls back to arXiv-only seeds with a warning.
 | `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | Reddit search (optional) |
 | `DEEP_RESEARCH_PG_DSN` | Postgres connection string (optional) |
 
+### Research profiles, verified engine, and concurrency
+
+The research upgrade adds an evidence-profile axis and a feature-flagged
+verified engine without removing the legacy routes:
+
+- `research.profile` / CLI `--profile` / REST `profile`: `auto|general|academic|applied|mixed`.
+  `deep` maps to general, `academic` to academic, `applied` to applied. The
+  profile controls source lanes, evidence standards, and planning prompts; it
+  is not just a display label.
+- `research.engine` / CLI `--engine` / REST `engine`: `legacy|verified`.
+  **Legacy is the rollout default until live canary gates are measured.**
+  Verified mode covers `deep` and `academic` routes; quick lookups never pay
+  for reconnaissance and other legacy routes retain their existing behavior
+  plus safety/source tracking. A report is never silently mixed between engines.
+- Verified deep/academic runs do brief → bounded reconnaissance → validated plan
+  → evidence extraction/quote validation → evidence-aware critic/replan →
+  writer → post-write verification and at most one bounded repair. Unsupported
+  load-bearing sentences are removed/downgraded deterministically; extracted
+  claims are independently semantically verified before they can count toward
+  coverage. The report exposes
+  `verification_status` (`supported`, `partially_verified`, `unsupported`,
+  `insufficient`, or `not_applied`), claim counts, verification records,
+  coverage gaps, contradictions, and captured source records. "Verified" means
+  machine-supported against the cited snapshot, not ground truth.
+- `llm.max_concurrent_requests` caps in-flight LLM requests process-wide at the
+  client boundary (planner, researcher, critic, writer, summaries, paper
+  analysis, verification, post-processing, fallback). `research.max_parallel_subagents`
+  caps concurrent delegated researchers per run. Existing stage limits are
+  lower caps; `agent.max_concurrent_tools` is I/O concurrency, not model
+  capacity. Set both LLM/subagent limits to `1` for sequential operation.
+  Multiple worker processes multiply capacity unless an external gateway caps
+  them.
+- `research.max_llm_calls`, `max_tool_calls`, `max_tokens`, and `wall_clock_s`
+  are enforced by the verified run budget; queueing/retry time counts toward
+  the deadline and writer/verification allowances are reserved up front.
+  Budget exhaustion produces a partial/budget-exhausted result, not an
+  unqualified success.
+- URL fetch/HEAD/direct-PDF requests validate public destinations and pin the
+  validated address at connection time; redirect hops are revalidated. PDF tools
+  require managed roots/document IDs and `%PDF-`. Browser navigation is
+  fail-closed by default (`browser.allow_navigation=false`): the external
+  Playwright MCP server cannot enforce request-level policy for page-initiated
+  subresources/redirects, so enable it only for trusted networks (blocked origin
+  patterns are defense-in-depth, not a boundary).
+- Checkpoints include engine/profile metadata and reject cross-engine/profile
+  resume. Multi-user runs namespace checkpoints/source snapshots by user id.
+- Scholar metadata tools (`scholarly_search`, `scholarly_get`,
+  `scholarly_related`) use OpenAlex + Crossref with pagination, date windows,
+  canonical dedupe, forward citations, and retraction flags. Academic graph
+  edges carry provenance (`pdf_reference` / `llm_candidate` / `metadata`);
+  unresolved nodes are excluded from the final graph and bibliography, and
+  retracted works are excluded with a visible warning.
+
+See [docs/RESEARCH_UPGRADE_PLAN.md](docs/RESEARCH_UPGRADE_PLAN.md),
+[docs/RESEARCH_EVALUATION.md](docs/RESEARCH_EVALUATION.md), and
+[docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md](docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md)
+for the rollout gates, scoring, and implementation record.
+
 ---
 
 ## Use
@@ -282,20 +340,21 @@ uv run deep-research --applied "how do I deploy a vLLM server with tensor parall
 
 ### Checkpoint resume
 
-The deep research path saves a JSON checkpoint after every iteration. If the process
-is interrupted, rerunning the **same query** automatically detects the latest
-checkpoint and resumes from where it left off — the planner is skipped and
-already-completed sub-questions are not re-researched.
+The deep and verified paths save versioned, owner-scoped JSON checkpoints after
+each researcher batch, paper-analysis pass, and critic/replan step. Query-text
+auto-detection across the global cache was removed for multi-user safety:
+resume explicitly with the same `run_id` (and owner in multi-user mode). A
+crash after a researcher batch resumes at the critic without repeating covered
+work. Partial/budget-exhausted verified runs retain their checkpoint; a fully
+supported run discards it after synthesis.
 
 ```bash
-# Auto-resume: simply rerun the same query
-uv run deep-research --deep "compare transformer architectures"
-
 # Explicit run_id: resume a specific checkpoint (find the run_id in .cache/research_checkpoints/)
 uv run deep-research --deep "compare transformer architectures" --run-id abc123def456
 ```
 
-Requires `pdl.enabled: true` in config.yaml (enabled by default).
+Checkpoints are independent of library persistence (`persist=False` still
+writes the run-scoped checkpoint/source store).
 
 Output controls:
 

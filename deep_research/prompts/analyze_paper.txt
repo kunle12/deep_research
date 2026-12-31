@@ -25,7 +25,21 @@ Return JSON only (no markdown fences):
     }
   ],
   "extraction_text": "<copy of the paper's relevant text — improve text quality if vision reveals tables/equations>",
-  "figure_descriptions": ["<one-sentence description of each significant figure / table>"]
+  "figure_descriptions": ["<one-sentence description of each significant figure / table>"],
+  "study_design": "<design: RCT, cohort, case-control, benchmark, theoretical, etc.>",
+  "population": "<study population or corpus; empty if not applicable>",
+  "sample_size": "<sample/participant/benchmark size with unit; empty if not reported>",
+  "intervention_or_exposure": "<intervention/exposure/model or treatment being evaluated; empty if not applicable>",
+  "outcome_measures": "<primary outcomes/metrics; empty if not reported>",
+  "effect_sizes": "<effect sizes, uncertainty, statistical significance where reported; never invent>",
+  "funding": "<funding sources stated in the paper; empty if not stated>",
+  "conflicts_of_interest": "<declared conflicts; empty if not stated>",
+  "publication_type": "<review, primary study, preprint, benchmark, etc.>",
+  "venue": "<journal/conference/venue if visible in the text; empty if unknown>",
+  "retraction_status": "<retracted/corrected/clear/unknown only if stated in the text>",
+  "page_evidence": ["<page/section + short verbatim evidence supporting a reported finding>"],
+  "reported_by_paper": ["<claims the paper itself reports as its findings>"],
+  "secondary_claims": ["<claims the paper attributes to other cited work, not its own findings>"]
 }
 
 Paper arxiv id: <<{arxiv_id}>>

@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from deep_research.checkpoint import (
+    checkpoint_resume_allowed,
     discard_checkpoint,
     load_checkpoint,
     save_checkpoint,
@@ -38,6 +39,8 @@ from deep_research.nodes.researcher import research as researcher_run
 from deep_research.nodes.writer import write as writer_write
 from deep_research.progress import ProgressReporter, ensure_reporter
 from deep_research.report.markdown import render_blocked_sources_markdown
+from deep_research.research.context import get_owner
+from deep_research.research.models import CoverageReport
 from deep_research.state import (
     ClassifiedQuery,
     PaperAnalysis,
@@ -47,6 +50,18 @@ from deep_research.state import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _save_legacy(state: ResearchState, run_id: str, config: AgentTopConfig) -> None:
+    if run_id:
+        save_checkpoint(
+            state,
+            run_id,
+            base_dir=config.research.checkpoint_dir,
+            owner=get_owner() or None,
+            engine="legacy",
+            profile=state.profile or "",
+        )
 
 
 async def deep_research(
@@ -60,6 +75,22 @@ async def deep_research(
     run_id: str = "",
 ) -> Report:
     """Run the deep research loop."""
+    from deep_research.research.context import get_engine
+
+    if get_engine() == "verified":
+        from deep_research.paths.verified import verified_research
+
+        return await verified_research(
+            classified,
+            original_query,
+            router,
+            tools,
+            config,
+            progress,
+            writer,
+            run_id,
+            path_name="deep",
+        )
 
     reporter: ProgressReporter = ensure_reporter(progress)
     breadth = (
@@ -72,21 +103,33 @@ async def deep_research(
     # 1. Plan (or resume from checkpoint)
     state = ResearchState(query=original_query)
     _checkpoint_discarded = False
+    _resumed = False
     if run_id:
-        loaded = load_checkpoint(run_id)
+        loaded = load_checkpoint(
+            run_id,
+            base_dir=config.research.checkpoint_dir,
+            owner=get_owner() or None,
+        )
         if loaded is not None:
-            candidate, _ = loaded
-            if candidate.query == original_query:
+            candidate, meta = loaded
+            if candidate.query == original_query and checkpoint_resume_allowed(
+                meta, candidate, engine="legacy"
+            ):
                 state = candidate
+                _resumed = True
                 reporter.phase("deep.resume", f"resuming iteration {state.iteration}")
                 logger.info("resuming deep research from iteration %d", state.iteration)
             else:
                 logger.warning(
-                    "checkpoint query mismatch: expected %r, got %r — discarding",
+                    "checkpoint query/engine mismatch: expected %r, got %r — discarding",
                     original_query,
                     candidate.query,
                 )
-                discard_checkpoint(run_id)
+                discard_checkpoint(
+                    run_id,
+                    base_dir=config.research.checkpoint_dir,
+                    owner=get_owner() or None,
+                )
                 _checkpoint_discarded = True
     if not state.plan.sub_questions:
         # No plan yet — run planner (fresh start or discarded checkpoint)
@@ -103,19 +146,26 @@ async def deep_research(
 
     # 2. Iteration loop
     # Track how many times each sub-question has failed to detect stuck ones
-    _sq_attempts: dict[str, int] = {}
+    _sq_attempts: dict[str, int] = state.subquestion_attempts
     _max_stuck_retries = config.agent.max_subquestion_retries
     # Flag to stop early on KeyboardInterrupt
     _interrupted = False
 
-    for iteration in range(state.iteration, iterations_cap):
+    start_iteration = (
+        state.next_iteration
+        if state.next_iteration > 0
+        else (state.iteration + 1 if _resumed else 0)
+    )
+    max_total_subq = config.research.max_subquestions
+    researcher_sem = asyncio.Semaphore(config.research.max_parallel_subagents)
+
+    for iteration in range(start_iteration, iterations_cap):
         state.iteration = iteration
         pending = [sq for sq in state.plan.sub_questions if not state.is_covered(sq)]
-        if not pending:
+        if not pending and not (state.drafts and state.next_iteration == iteration):
             logger.info("no pending sub-questions after iteration %d", iteration)
             # Save checkpoint before breaking so resume can pick up the final state
-            if run_id:
-                save_checkpoint(state, run_id)
+            _save_legacy(state, run_id, config)
             break
 
         reporter.phase(
@@ -145,27 +195,32 @@ async def deep_research(
         ):
             if _analyses is None:
                 _analyses = dict(state.deep_analyses)
-            try:
-                return await asyncio.wait_for(
-                    _run_one_researcher_with_recall(
-                        sq,
-                        router,
-                        config,
-                        tools,
-                        _storage,
-                        deep_analyses=_analyses,
-                        writer=_writer,
-                        run_id=_run_id,
-                    ),
-                    timeout=_timeout,
-                )
-            except TimeoutError:
-                logger.warning("researcher for %s timed out after %ds", sq.id, _timeout)
-                raise  # let gather return_exceptions catch it
+            async with researcher_sem:
+                try:
+                    return await asyncio.wait_for(
+                        _run_one_researcher_with_recall(
+                            sq,
+                            router,
+                            config,
+                            tools,
+                            _storage,
+                            deep_analyses=_analyses,
+                            writer=_writer,
+                            run_id=_run_id,
+                        ),
+                        timeout=_timeout,
+                    )
+                except TimeoutError:
+                    logger.warning("researcher for %s timed out after %ds", sq.id, _timeout)
+                    raise  # let gather return_exceptions catch it
 
-        results = await asyncio.gather(
-            *[_run_one_with_timeout(sq) for sq in pending],
-            return_exceptions=True,
+        results = (
+            await asyncio.gather(
+                *[_run_one_with_timeout(sq) for sq in pending],
+                return_exceptions=True,
+            )
+            if pending
+            else []
         )
         for sq, r in zip(pending, results):
             if isinstance(r, KeyboardInterrupt | SystemExit):
@@ -212,6 +267,8 @@ async def deep_research(
 
         if _interrupted:
             break
+        state.next_iteration = iteration
+        _save_legacy(state, run_id, config)
 
         # Critic
         reporter.phase("deep.critic", f"iter {iteration + 1}")
@@ -247,20 +304,37 @@ async def deep_research(
                 reporter=reporter,
                 run_id=run_id,
             )
+            _save_legacy(state, run_id, config)
 
         # Refinements queued by researchers are explicit follow-up work; run
         # them even if the critic considers the current coverage sufficient.
         if critique.sufficient and not state.pending_refinements:
             reporter.step("deep.critic", "sufficient")
             # Save checkpoint before breaking so resume can pick up the final state
-            if run_id:
-                save_checkpoint(state, run_id)
+            state.next_iteration = iteration + 1
+            _save_legacy(state, run_id, config)
             break
         if critique.sufficient and state.pending_refinements:
             logger.info(
                 "critic sufficient but %d refinement(s) pending — researching them",
                 len(state.pending_refinements),
             )
+
+        final_round = iteration + 1 >= iterations_cap
+        if final_round:
+            gaps = []
+            if state.pending_refinements:
+                gaps.append(
+                    f"{len(state.pending_refinements)} pending refinement(s) uncompleted at iteration cap"
+                )
+            if critique.gaps:
+                gaps.append(f"{len(critique.gaps)} critic gap(s) not enqueued at iteration cap")
+            if not critique.sufficient:
+                gaps.append("critic coverage incomplete at iteration cap")
+            state.coverage = CoverageReport(open_gaps=gaps)
+            state.next_iteration = iteration + 1
+            _save_legacy(state, run_id, config)
+            break
 
         flushed = state.flush_refinements(
             max_total=config.agent.max_total_refinements_per_iteration,
@@ -271,8 +345,8 @@ async def deep_research(
 
         if not critique.gaps and not flushed:
             logger.warning("critic said insufficient but returned no gaps — forcing stop")
-            if run_id:
-                save_checkpoint(state, run_id)
+            state.next_iteration = iteration + 1
+            _save_legacy(state, run_id, config)
             break
         if critique.gaps:
             reporter.step("deep.critic", f"gaps={len(critique.gaps)} → enqueuing")
@@ -281,9 +355,13 @@ async def deep_research(
             # question text and a unique-id guard).
             existing_qs = {sq.question.strip().lower() for sq in state.plan.sub_questions}
             existing_ids = {sq.id for sq in state.plan.sub_questions}
+            dropped = 0
             for gap in critique.gaps:
                 key = gap.question.strip().lower()
                 if not key or key in existing_qs:
+                    continue
+                if len(state.plan.sub_questions) >= max_total_subq:
+                    dropped += 1
                     continue
                 if gap.id in existing_ids:
                     gap = gap.model_copy(
@@ -293,14 +371,18 @@ async def deep_research(
                 existing_qs.add(key)
                 existing_ids.add(gap.id)
                 logger.info("added gap sub-question: %s", gap.question[:80])
+            if dropped:
+                state.evidence_errors.append(
+                    f"critic proposed {dropped} gap(s) beyond max_subquestions cap"
+                )
 
         # Persist progress AFTER all state mutations for this iteration (flush
         # + gap enqueue) so a resumed run sees a coherent plan. Saving before
         # the flush would strand pending_refinements: on resume they would not
         # be in plan.sub_questions, and the top-of-loop `if not pending: break`
         # would silently drop them.
-        if run_id:
-            save_checkpoint(state, run_id)
+        state.next_iteration = iteration + 1
+        _save_legacy(state, run_id, config)
 
     # 2.5. Dedicated evidence extraction pass: turn drafts into an atomic
     # claim/quote/stance table before the writer. Non-fatal enrichment.
@@ -353,7 +435,11 @@ async def deep_research(
     # Clean up checkpoint — research completed successfully.
     # Skip if already discarded earlier (e.g. stale checkpoint on resume).
     if run_id and not _checkpoint_discarded:
-        discard_checkpoint(run_id)
+        discard_checkpoint(
+            run_id,
+            base_dir=config.research.checkpoint_dir,
+            owner=get_owner() or None,
+        )
 
     reporter.phase("deep.done", f"{len(all_citations)} citations")
 
@@ -363,6 +449,8 @@ async def deep_research(
         blocked_sources=state.blocked_sources,
         evidence=state.evidence,
         contradictions=state.contradictions,
+        coverage=state.coverage,
+        engine="legacy",
         path="deep",
         classifier_rationale=classified.rationale,
         iterations=state.iteration + 1 if state.plan.sub_questions else 0,

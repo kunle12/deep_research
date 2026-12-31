@@ -14,6 +14,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from deep_research.library.storage.rows import GlossaryEntry
+from deep_research.research.models import (
+    Claim,
+    ClaimEvidence,
+    CoverageReport,
+    EvidenceSpan,
+    ReconReport,
+    ResearchBrief,
+    ResearchFacet,
+    RunManifest,
+    SourceRecord,
+    VerificationRecord,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +75,11 @@ class Citation(BaseModel):
     venue: str | None = None
     # Optional: Google Scholar citation count
     cited_by_count: int | None = None
+    # Optional: retracted/corrected work flag from scholarly metadata.
+    retraction_status: str = ""
+    # Run-scoped source snapshot that this citation came from.
+    source_id: str | None = None
+    canonical_id: str | None = None
 
 
 class BlockedSource(BaseModel):
@@ -97,6 +114,8 @@ class SubQuestion(BaseModel):
     # For academic-mode sub-questions spawned by recursive ref mining:
     parent_arxiv_id: str | None = None
     refinement_depth: int = 0
+    facet_id: str = ""
+    lane: str = ""
 
 
 class ResearchPlan(BaseModel):
@@ -105,6 +124,34 @@ class ResearchPlan(BaseModel):
     sub_questions: list[SubQuestion] = Field(default_factory=list)
     breadth: int = 0  # number of sub-questions at depth 0
     max_depth: int = 0
+    version: int = 1
+    profile: str = ""
+    facets: list[ResearchFacet] = Field(default_factory=list)
+    lane_allocations: dict[str, int] = Field(default_factory=dict)
+    disconfirming_queries: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    stop_conditions: list[str] = Field(default_factory=list)
+    must_not_claim: list[str] = Field(default_factory=list)
+    change_log: list[dict] = Field(default_factory=list)
+    fallback_reason: str = ""
+    budget_allocated_llm: int = 0
+    budget_allocated_tool: int = 0
+    recon: ReconReport | None = None
+    brief: ResearchBrief | None = None
+
+
+class PlanPatch(BaseModel):
+    """Versioned planner/critic change request; no unprioritized gap text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = ""
+    add_facets: list[ResearchFacet] = Field(default_factory=list)
+    revise_facets: list[ResearchFacet] = Field(default_factory=list)
+    add_questions: list[SubQuestion] = Field(default_factory=list)
+    lane_changes: dict[str, str] = Field(default_factory=dict)
+    request_counter_evidence: list[str] = Field(default_factory=list)
+    declare_complete: bool = False
 
 
 class Critique(BaseModel):
@@ -117,6 +164,10 @@ class Critique(BaseModel):
     rationale: str = ""
     # arXiv papers the critic wants full PDF analysis for (deep path).
     papers_to_analyze: list[PaperAnalysisRequest] = Field(default_factory=list)
+    # Structured verified-engine changes; legacy paths leave this unset.
+    plan_patch: PlanPatch | None = None
+    error: str = ""
+    retryable: bool = False
 
 
 class EvidenceItem(BaseModel):
@@ -135,6 +186,10 @@ class EvidenceItem(BaseModel):
     stance: Literal["supports", "contradicts", "unclear"] = "supports"
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     sub_question_id: str = ""
+    evidence_id: str = ""
+    claim_id: str = ""
+    source_id: str = ""
+    validation_status: str = ""
 
 
 class PaperAnalysisRequest(BaseModel):
@@ -182,6 +237,21 @@ class ResearchState(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
     # Cross-source contradictions / conflicts surfaced by the evidence pass.
     contradictions: list[str] = Field(default_factory=list)
+    brief: ResearchBrief | None = None
+    recon: ReconReport | None = None
+    source_records: dict[str, SourceRecord] = Field(default_factory=dict)
+    evidence_spans: dict[str, EvidenceSpan] = Field(default_factory=dict)
+    claims: dict[str, Claim] = Field(default_factory=dict)
+    claim_evidence: dict[str, ClaimEvidence] = Field(default_factory=dict)
+    verifications: list[VerificationRecord] = Field(default_factory=list)
+    coverage: CoverageReport | None = None
+    budget_exhausted: bool = False
+    next_iteration: int = 0
+    subquestion_attempts: dict[str, int] = Field(default_factory=dict)
+    extracted_source_ids: list[str] = Field(default_factory=list)
+    evidence_errors: list[str] = Field(default_factory=list)
+    profile: str = ""
+    plan_versions: int = 1
 
     def is_covered(self, sub_q: SubQuestion) -> bool:
         """A sub-question is 'covered' if it has a draft (with or without citations)."""
@@ -270,6 +340,10 @@ class PaperNode(BaseModel):
     pdf_url: str | None = None
     venue: str | None = None
     year: int | None = None
+    verification_status: str = "metadata"
+    retracted: bool = False
+    retraction_status: str = ""
+    publication_type: str = ""
 
 
 class PaperAnalysis(BaseModel):
@@ -291,6 +365,20 @@ class PaperAnalysis(BaseModel):
     key_references: list[PaperNode] = Field(default_factory=list)
     extraction_text: str = ""
     figure_descriptions: list[str] = Field(default_factory=list)
+    study_design: str = ""
+    population: str = ""
+    sample_size: str = ""
+    intervention_or_exposure: str = ""
+    outcome_measures: str = ""
+    effect_sizes: str = ""
+    funding: str = ""
+    conflicts_of_interest: str = ""
+    publication_type: str = ""
+    venue: str = ""
+    retraction_status: str = ""
+    page_evidence: list[str] = Field(default_factory=list)
+    reported_by_paper: list[str] = Field(default_factory=list)
+    secondary_claims: list[str] = Field(default_factory=list)
 
 
 class CitationGraph(BaseModel):
@@ -301,6 +389,8 @@ class CitationGraph(BaseModel):
     nodes: dict[str, PaperNode] = Field(default_factory=dict)  # arxiv_id → node
     analyses: dict[str, PaperAnalysis] = Field(default_factory=dict)
     edges: dict[str, list[str]] = Field(default_factory=dict)  # parent_id → [child_id]
+    edge_provenance: dict[str, str] = Field(default_factory=dict)
+    edge_confidence: dict[str, float] = Field(default_factory=dict)
 
     def has(self, arxiv_id: str) -> bool:
         return arxiv_id in self.nodes
@@ -310,9 +400,19 @@ class CitationGraph(BaseModel):
             self.nodes[node.arxiv_id] = node
             self.edges.setdefault(node.arxiv_id, [])
 
-    def add_edge(self, parent_id: str, child_id: str) -> None:
+    def add_edge(
+        self,
+        parent_id: str,
+        child_id: str,
+        *,
+        provenance: str = "unverified",
+        confidence: float = 0.0,
+    ) -> None:
         if child_id not in self.edges.get(parent_id, []):
             self.edges.setdefault(parent_id, []).append(child_id)
+        key = f"{parent_id}->{child_id}"
+        self.edge_provenance[key] = provenance
+        self.edge_confidence[key] = confidence
 
 
 class SourceAnalysis(BaseModel):
@@ -361,6 +461,22 @@ class Report(BaseModel):
     # Structured claim/evidence table (deep path evidence pass)
     evidence: list[EvidenceItem] = Field(default_factory=list)
     contradictions: list[str] = Field(default_factory=list)
+    # Verified-engine fields are additive; legacy reports leave defaults.
+    verification_status: Literal[
+        "not_applied", "supported", "partially_verified", "unsupported", "insufficient"
+    ] = "not_applied"
+    verified_claim_count: int = 0
+    unsupported_claim_count: int = 0
+    verified_claims: list[VerificationRecord] = Field(default_factory=list)
+    unsupported_claims: list[VerificationRecord] = Field(default_factory=list)
+    coverage: CoverageReport | None = None
+    manifest: RunManifest | None = None
+    brief: ResearchBrief | None = None
+    sources: list[SourceRecord] = Field(default_factory=list)
+    profile: str = ""
+    engine: str = "legacy"
+    budget_exhausted: bool = False
+    repair_attempted: bool = False
     # Sources that could not be retrieved (bot detection / fetch errors);
     # rendered as an "Unavailable Sources" section.
     blocked_sources: list[BlockedSource] = Field(default_factory=list)

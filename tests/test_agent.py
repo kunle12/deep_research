@@ -14,10 +14,16 @@ from deep_research.config import AgentTopConfig
 
 
 @pytest.fixture
-def no_llm_config() -> AgentTopConfig:
+def no_llm_config(tmp_path) -> AgentTopConfig:
     """Config with classifier disabled; default fall-through is `deep`."""
     cfg = AgentTopConfig()
     cfg.agent.classifier.enabled = False
+    cfg.pdl.root_dir = str(tmp_path / "library")
+    cfg.fetch_page.cache_dir = str(tmp_path / "pages")
+    cfg.arxiv.pdf_cache_dir = str(tmp_path / "arxiv_pdfs")
+    cfg.cache.diskcache_dir = str(tmp_path / "misc")
+    cfg.research.checkpoint_dir = str(tmp_path / "checkpoints")
+    cfg.research.source_store_dir = str(tmp_path / "sources")
     return cfg
 
 

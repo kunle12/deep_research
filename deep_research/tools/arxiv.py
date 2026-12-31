@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +88,10 @@ DOWNLOAD_SCHEMA = {
         "type": "object",
         "properties": {
             "arxiv_id": {"type": "string", "description": "arxiv id like 2401.12345"},
+            "fresh": {
+                "type": "boolean",
+                "description": "Bypass the cached PDF and download again (default false).",
+            },
         },
         "required": ["arxiv_id"],
     },
@@ -103,7 +109,10 @@ def _safe_download_path(cache_dir: Path, arxiv_id: str) -> Path:
 
     Strips the version + any path separators / '..' that could escape cache_dir.
     """
-    base = _strip_version(arxiv_id).strip().replace("/", "_")
+    # Keep an explicit version in the cache key: v1 and v3 are different
+    # documents and must never alias. A versionless ID is its own "latest"
+    # slot, separate from every explicit version.
+    base = arxiv_id.strip().replace("/", "_")
     # Defang anything that's not safe on the local filesystem
     base = re.sub(r"[^A-Za-z0-9._-]", "_", base) or "unknown"
     return cache_dir / f"{base}.pdf"
@@ -316,7 +325,7 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
             citations=[cit],
         )
 
-    async def _download(arxiv_id: str, **_: Any) -> ToolResult:
+    async def _download(arxiv_id: str, fresh: bool = False, **_: Any) -> ToolResult:
         if not cfg.download_pdfs:
             return ToolResult(
                 content="",
@@ -326,18 +335,23 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         if not arxiv_id:
             return ToolResult(content="", error="arxiv_download_pdf requires arxiv_id")
         target = _safe_download_path(cache_dir, arxiv_id)
-        if target.exists():
+        if target.exists() and not fresh:
             size = target.stat().st_size
             is_pdf = False
             if size >= 5:
                 try:
                     with target.open("rb") as fh:
-                        is_pdf = fh.read(5) == b"%PDF-"
+                        data = fh.read()
+                    is_pdf = data.startswith(b"%PDF-") and b"%%EOF" in data
                 except OSError:
                     is_pdf = False
-            if size > 1024 or is_pdf:
+            if is_pdf:
                 logger.info("arxiv_download_pdf cache hit: %s -> %s", arxiv_id, target)
-                return ToolResult(content=str(target))
+                doc_id = reg.register_document(target)
+                return ToolResult(
+                    content=f"{target}\ndocument_id: {doc_id}",
+                    document_id=doc_id,
+                )
         # Build canonical arxiv PDF URL
         # (current lib exposes result.pdf_url, but for download we can just use
         # the well-known pattern. Use the version-less id to fetch the latest.)
@@ -362,7 +376,20 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                         content="",
                         error=f"unexpected content-type {ctype!r} for {url}",
                     )
-                await asyncio.to_thread(target.write_bytes, resp.content)
+                if not resp.content.startswith(b"%PDF-") or b"%%EOF" not in resp.content:
+                    return ToolResult(
+                        content="",
+                        error=f"download from {url} is not a valid PDF (missing PDF header/trailer)",
+                    )
+                target.parent.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(dir=str(target.parent), suffix=".pdf.tmp")
+                try:
+                    with os.fdopen(fd, "wb") as fh:
+                        fh.write(resp.content)
+                    os.replace(tmp, target)
+                finally:
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
         except httpx.HTTPError as e:
             return ToolResult(
                 content="",
@@ -376,7 +403,11 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         logger.info(
             "arxiv_download_pdf %s -> %s (%d bytes)", arxiv_id, target, target.stat().st_size
         )
-        return ToolResult(content=str(target))
+        doc_id = reg.register_document(target)
+        return ToolResult(
+            content=f"{target}\ndocument_id: {doc_id}",
+            document_id=doc_id,
+        )
 
     reg.register("arxiv_search", _search, SEARCH_SCHEMA)
     reg.register("arxiv_resolve", _resolve, RESOLVE_SCHEMA)

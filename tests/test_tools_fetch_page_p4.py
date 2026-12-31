@@ -356,7 +356,7 @@ async def test_fetch_page_pdf_by_content_type(tmp_path) -> None:
     cfg.fetch_page.cache_dir = str(tmp_path / "cache")
     cfg.browser.enabled = False
 
-    pdf_bytes = b"%PDF-1.4 fake pdf content"
+    pdf_bytes = b"%PDF-1.4 fake pdf content\n%%EOF\n"
     respx.get("https://cdn.test/doc").mock(
         return_value=httpx.Response(
             200,
@@ -397,7 +397,7 @@ async def test_fetch_page_pdf_by_url_suffix(tmp_path) -> None:
     cfg.fetch_page.cache_dir = str(tmp_path / "cache")
     cfg.browser.enabled = False
 
-    pdf_bytes = b"%PDF-1.4 fake pdf content"
+    pdf_bytes = b"%PDF-1.4 fake pdf content\n%%EOF\n"
     # No Content-Type header set — respx default is text/plain
     respx.get("https://cdn.test/report.pdf").mock(
         return_value=httpx.Response(200, content=pdf_bytes)
@@ -423,7 +423,7 @@ async def test_fetch_page_pdf_extract_fails_returns_error(tmp_path) -> None:
     cfg.fetch_page.cache_dir = str(tmp_path / "cache")
     cfg.browser.enabled = False
 
-    pdf_bytes = b"%PDF-1.4 empty pdf"
+    pdf_bytes = b"%PDF-1.4 empty pdf\n%%EOF\n"
     respx.get("https://cdn.test/empty").mock(
         return_value=httpx.Response(
             200,
@@ -452,7 +452,7 @@ async def test_fetch_page_pdf_no_extract_tool_returns_error(tmp_path) -> None:
     cfg.fetch_page.cache_dir = str(tmp_path / "cache")
     cfg.browser.enabled = False
 
-    pdf_bytes = b"%PDF-1.4 fake"
+    pdf_bytes = b"%PDF-1.4 fake\n%%EOF\n"
     respx.get("https://cdn.test/no-extract").mock(
         return_value=httpx.Response(
             200,
@@ -479,7 +479,7 @@ async def test_fetch_page_pdf_cache_hit_returns_text(tmp_path) -> None:
     cfg.fetch_page.cache_dir = str(tmp_path / "cache")
     cfg.browser.enabled = False
 
-    pdf_bytes = b"%PDF-1.4 fake pdf content"
+    pdf_bytes = b"%PDF-1.4 fake pdf content\n%%EOF\n"
     respx.get("https://cdn.test/doc").mock(
         return_value=httpx.Response(
             200,

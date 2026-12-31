@@ -730,7 +730,7 @@ def users_add(
         from deep_research.accounts.service import normalize_email
         from deep_research.accounts.store import DuplicateEmailError
 
-        cfg, store = _open_registry(config_path)
+        _cfg, store = _open_registry(config_path)
         await store.connect()
         try:
             from deep_research.accounts.service import AuthError
@@ -767,7 +767,7 @@ def users_list(
     """List all library accounts."""
 
     async def _run():
-        cfg, store = _open_registry(config_path)
+        _cfg, store = _open_registry(config_path)
         await store.connect()
         try:
             users = await store.list_users()
@@ -794,7 +794,7 @@ def users_set_status(
     async def _run():
         from deep_research.accounts.service import normalize_email
 
-        cfg, store = _open_registry(config_path)
+        _cfg, store = _open_registry(config_path)
         await store.connect()
         try:
             user = await store.get_user_by_email(normalize_email(email))
@@ -833,7 +833,7 @@ def users_set_password(
             password = os.environ.get(password_env, "")
         else:
             password = _prompt_password()
-        cfg, store = _open_registry(config_path)
+        _cfg, store = _open_registry(config_path)
         await store.connect()
         try:
             from deep_research.accounts.emails import ConsoleEmailSender

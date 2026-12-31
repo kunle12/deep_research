@@ -1,0 +1,20 @@
+Create a budgeted, testable research plan from this brief and reconnaissance.
+
+Original query: {query}
+Profile: {profile}
+Profile policy: {policy}
+Budget: {budget_json}
+Brief JSON: {brief_json}
+Reconnaissance JSON: {recon_json}
+
+Return one JSON object and nothing else:
+{"facets": [{"id": "f1", "question": "...", "priority": 0.8, "lane": "...", "acceptance_criteria": ["..."], "expected_evidence": "...", "dependencies": ["f0"]}], "sub_questions": [{"id": "sq1", "question": "...", "tool_hint": "general-web|arxiv|reddit|browser-required", "rationale": "...", "facet_id": "f1", "lane": "..."}], "lane_allocations": {"authoritative": 8}, "disconfirming_queries": ["..."], "acceptance_criteria": ["..."], "stop_conditions": ["..."], "must_not_claim": ["..."], "budget_allocated_llm": 12, "budget_allocated_tool": 24}
+
+Rules:
+- Every must-cover facet in the brief must be represented by a facet and at least one research sub-question.
+- Dependencies must refer to existing facet IDs and cannot cycle.
+- Do not duplicate work or merely restate the user query.
+- Include explicit disconfirming/alternative-viewpoint queries.
+- lane_allocations are planned retrieval/analysis effort units and must sum to <= budget_allocated_tool.
+- Budget values must not exceed the supplied remaining budget.
+- Acceptance criteria must be independently checkable; must_not_claim lists ambiguities to avoid asserting.

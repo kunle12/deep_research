@@ -126,7 +126,7 @@ def test_library_ls_targets_user_library(tmp_path):
         finally:
             await store.close()
 
-    owner, alice = asyncio.run(_mk_accounts())
+    _owner, alice = asyncio.run(_mk_accounts())
 
     # Seed ONE report into ALICE's library only.
     async def _seed():

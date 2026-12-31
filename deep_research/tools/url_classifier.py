@@ -22,6 +22,12 @@ from urllib.parse import urlparse
 
 import httpx
 
+from deep_research.tools.url_policy import (
+    URLPolicyError,
+    make_policy_transport,
+    validate_public_url,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,10 +71,16 @@ async def head_probe_content_type(
     """
     if not url or not url.startswith(("http://", "https://")):
         return None
+    try:
+        await validate_public_url(url)
+    except URLPolicyError:
+        return None
     headers = {"User-Agent": user_agent}
     try:
         async with httpx.AsyncClient(
-            timeout=timeout_s, follow_redirects=True, max_redirects=5
+            timeout=timeout_s,
+            follow_redirects=False,
+            transport=make_policy_transport(),
         ) as client:
             resp = await client.head(url, headers=headers)
             ctype = resp.headers.get("content-type", "") or ""

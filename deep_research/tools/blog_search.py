@@ -10,9 +10,11 @@ from urllib.parse import urljoin, urlparse
 import httpx
 import trafilatura
 
+from deep_research.citations import normalize_url
 from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolRegistry, ToolResult
 from deep_research.state import Citation, ToolName
+from deep_research.tools.provider_quota import ProviderQuota
 from deep_research.util import coerce_float
 
 logger = logging.getLogger(__name__)
@@ -289,6 +291,8 @@ async def _direct_domain_fetch(
 async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
     cfg = config.blog_search
     tavily_key = config.search.resolve_tavily_key()
+    quota = getattr(reg, "provider_quota", None) or ProviderQuota()
+    tavily_limit = config.search.tavily.max_calls_per_session
 
     async def _call(query: str, max_results: int | None = None, **_: Any) -> ToolResult:
         if not query:
@@ -297,17 +301,22 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         max_results = max(1, min(max_results, 50))
 
         citations: list[Citation] = []
+        errors: list[str] = []
+        used_backends: list[str] = []
 
         # Tavily primary path
         if cfg.primary in ("tavily", "both") and tavily_key:
             try:
+                await quota.acquire("tavily", tavily_limit)
                 tavily_cits = await _tavily_blog_search(
                     query, max_results, tavily_key, cfg.known_domains
                 )
                 citations.extend(tavily_cits)
+                used_backends.append("tavily")
                 logger.info("blog_search tavily returned %d results", len(tavily_cits))
             except Exception as e:
                 logger.warning("blog_search tavily failed: %s", e)
+                errors.append(f"tavily: {type(e).__name__}: {e}")
 
         # Direct-domain fallback
         if cfg.use_domains_fallback and (cfg.primary in ("direct", "both") or not citations):
@@ -322,9 +331,11 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                     concurrency=cfg.concurrency,
                 )
                 citations.extend(direct_cits)
+                used_backends.append("direct")
                 logger.info("blog_search direct returned %d results", len(direct_cits))
             except Exception as e:
                 logger.warning("blog_search direct failed: %s", e)
+                errors.append(f"direct: {type(e).__name__}: {e}")
 
         # Cross-ref arxiv IDs in blog content so downstream citation handling
         # can dedupe a blog mention against the actual arXiv paper.
@@ -337,14 +348,30 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                     c.arxiv_id = m.group(1)
 
         # Dedup by URL
-        seen = set()
+        seen: set[str] = set()
         deduped: list[Citation] = []
         for c in sorted(citations, key=lambda x: x.confidence_score, reverse=True):
-            if c.url not in seen:
-                seen.add(c.url)
+            key = normalize_url(c.url)
+            if key and key not in seen:
+                seen.add(key)
                 deduped.append(c)
+        deduped = deduped[:max_results]
 
         if not deduped:
+            if errors:
+                detail = "; ".join(errors)
+                return ToolResult(
+                    content=json.dumps(
+                        {
+                            "hits": [],
+                            "backend_used": "none",
+                            "attempted": used_backends,
+                            "errors": errors,
+                            "note": "All attempted blog-search backends failed.",
+                        }
+                    ),
+                    error=detail,
+                )
             return ToolResult(
                 content=json.dumps(
                     {
@@ -368,7 +395,9 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                         }
                         for c in deduped
                     ],
-                    "backend_used": cfg.primary,
+                    "backend_used": "+".join(used_backends) if used_backends else cfg.primary,
+                    "attempted": used_backends,
+                    "errors": errors,
                 }
             ),
             citations=deduped,

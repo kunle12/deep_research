@@ -33,6 +33,8 @@ _REQUEST_TIMEOUT_S = 600  # 10 minutes
 class ResearchRequest(BaseModel):
     query: str
     path_override: Literal["quick", "deep", "academic", "url_source", "applied"] | None = None
+    profile: Literal["auto", "general", "academic", "applied", "mixed"] | None = None
+    engine: Literal["legacy", "verified"] | None = None
     config_path: str = "config.yaml"
 
 
@@ -41,6 +43,13 @@ class ResearchResponse(BaseModel):
     path: str
     citations: list[dict[str, Any]]
     iterations: int = 0
+    profile: str = ""
+    engine: str = "legacy"
+    verification_status: str = "not_applied"
+    verified_claim_count: int = 0
+    unsupported_claim_count: int = 0
+    coverage: dict[str, Any] | None = None
+    manifest: dict[str, Any] | None = None
 
 
 @app.post("/research", response_model=ResearchResponse)
@@ -71,6 +80,8 @@ async def research_endpoint(request: ResearchRequest) -> ResearchResponse:
             query=request.query,
             config=config,
             path_override=request.path_override,
+            profile=request.profile,
+            engine=request.engine,
         )
     )
     try:
@@ -94,6 +105,13 @@ async def research_endpoint(request: ResearchRequest) -> ResearchResponse:
         path=report.path,
         citations=[c.model_dump() for c in report.citations],
         iterations=report.iterations,
+        profile=report.profile,
+        engine=report.engine,
+        verification_status=report.verification_status,
+        verified_claim_count=report.verified_claim_count,
+        unsupported_claim_count=report.unsupported_claim_count,
+        coverage=report.coverage.model_dump(mode="json") if report.coverage else None,
+        manifest=report.manifest.model_dump(mode="json") if report.manifest else None,
     )
 
 

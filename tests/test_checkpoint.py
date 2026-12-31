@@ -210,16 +210,15 @@ def test_find_checkpoint_for_query_prefers_latest() -> None:
     discard_checkpoint(run_id_new)
 
 
-def test_find_checkpoint_for_query_skips_corrupt_json() -> None:
+def test_find_checkpoint_for_query_skips_corrupt_json(tmp_path) -> None:
     """Skips unparseable checkpoint files without crashing."""
     q = "robust query"
     run_id = "test_find_corrupt_001"
     # Write a valid checkpoint
     save_checkpoint(ResearchState(query=q, iteration=2), run_id)
     # Write a corrupt file in the same dir
-    import pathlib
 
-    corrupt = pathlib.Path("./.cache/research_checkpoints/corrupt_test.json")
+    corrupt = _checkpoint_path(run_id).parent / "corrupt_test.json"
     corrupt.write_text("not json")
     result = find_checkpoint_for_query(q)
     assert result is not None
@@ -230,16 +229,15 @@ def test_find_checkpoint_for_query_skips_corrupt_json() -> None:
     discard_checkpoint(run_id)
 
 
-def test_find_checkpoint_for_query_skips_missing_run_id() -> None:
+def test_find_checkpoint_for_query_skips_missing_run_id(tmp_path) -> None:
     """Skips checkpoint files that lack a run_id metadata key."""
     q = "missing run_id query"
     import json
-    import pathlib
 
     # Manually write a checkpoint that has state matching q but no run_id
     state = ResearchState(query=q, iteration=1)
     payload = {"state": state.model_dump(mode="json")}  # no run_id key
-    p = pathlib.Path("./.cache/research_checkpoints/test_no_run_id.json")
+    p = _checkpoint_path("test_no_run_id").parent / "test_no_run_id.json"
     p.write_text(json.dumps(payload))
     result = find_checkpoint_for_query(q)
     assert result is None

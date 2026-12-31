@@ -83,7 +83,9 @@ class TestRegistration:
 
 
 def _cfg() -> AgentTopConfig:
-    return AgentTopConfig()
+    cfg = AgentTopConfig()
+    cfg.browser.allow_navigation = True  # unit tests opt in to browser navigation
+    return cfg
 
 
 class _NoNpx:
@@ -398,7 +400,7 @@ class TestOtherTools:
         fake_mcp._call_default = _make_text_result([("text", "42")])
         monkeypatch.setattr(browser_tool, "_MCPClientCtx", lambda c, a: fake_mcp)
         reg = await build_tool_registry(cfg)
-        res = await reg.call("browser_evaluate", {"function": "() => 6 * 7"})
+        res = await reg.call_internal("browser_evaluate", {"function": "() => 6 * 7"})
         assert res.error is None
         assert "42" in res.content
         assert fake_mcp.call_log == [("browser_evaluate", {"function": "() => 6 * 7"})]

@@ -510,7 +510,7 @@ class TestFetchHelpers:
 
         reg = _registry({"pdf_extract_text": _extract, "pdf_render_pages": _render})
 
-        pdf_bytes = b"%PDF-1.5 dummy"
+        pdf_bytes = b"%PDF-1.5 dummy\n%%EOF\n"
         respx.get("https://cdn.test/x.pdf").mock(
             return_value=httpx.Response(
                 200, content=pdf_bytes, headers={"content-type": "application/pdf"}
