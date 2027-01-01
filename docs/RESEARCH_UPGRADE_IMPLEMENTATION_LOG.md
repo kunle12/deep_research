@@ -389,3 +389,25 @@ fixed:
   second paid scrape. `_rescue_blocked()` now re-checks the cache under the
   lock. A deterministic regression test pauses the late caller at that point;
   it records two scrapes on the old code and one with the fix.
+
+## Live smoke follow-up (2027-01-02)
+
+The live evaluation runner now supports explicit `--task-id` selection,
+`--engine`, pinned `--route`, `--planning`/`--no-planning`,
+`--recon`/`--no-recon`, research budget caps, arm labels, and raw row capture
+(`--save-results`). Tests cover arm overrides and CLI task selection.
+
+A capped smoke was run on `jetpack2` at `8cc1a64` against the live endpoint,
+SearXNG, Tavily, Firecrawl, OpenAlex, and Crossref; results are in
+`docs/eval_results/live-smoke-2027-01-02/`. Six runs were scored: verified
+general planning (default+caps), verified general planning (smoke-config),
+verified general planning minimal,
+legacy general minimal, legacy academic minimal, and verified academic shared
+profile minimal. Valid citations were measured (legacy academic 15/15,
+verified academic 10/10, verified planned leap second 10/10); facet proxy and
+source diversity were recorded. Every verified scored run exhausted its budget
+before verification and ended `insufficient` with zero evaluated claims, so
+the unsupported-claim gate remains unmeasured. Legacy token cost remains
+untracked, and legacy ignores verified research budgets. Full 32-task
+production-budget arms, independent claim/abstention judges, and rollout-gate
+sign-off remain pending; `research.engine` stays `legacy` by default.

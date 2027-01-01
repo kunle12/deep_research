@@ -99,3 +99,11 @@ legacy and verified routes, including the planning-off and planning-on arms, and
 apply the rollout gates in the plan. The current config default remains
 `research.engine: legacy`; verified mode is explicit opt-in until those numbers
 exist.
+
+A capped live smoke run on `jetpack2` (2027-01-02) is recorded in
+`docs/eval_results/live-smoke-2027-01-02/SUMMARY.md` with raw rows and scores.
+It validates the live harness and records real legacy/verified outcomes on two
+quick tasks, but it is **not** the full canary gate matrix: the verified arms
+exhausted tight smoke budgets before verification, legacy lacks token tracking
+and research-budget enforcement, and no independent judge was run. The default
+engine remains `legacy`.
