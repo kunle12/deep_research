@@ -377,7 +377,10 @@ and record the source — never to circumvent the block.
   **Single-flight per URL**: `_rescue_blocked()` registers an in-flight future
   and keeps it until the result is CACHED (not just scraped) — concurrent
   `fetch_page` calls for the same blocked page share one scrape + one quota
-  slot. Clearing the marker right after the scrape (before the cache write)
+  slot. It re-checks the cache before acquiring the in-flight lock and again
+  under that lock: a prior owner can finish, cache, and pop its future between
+  a late caller's first cache check and the lock. Clearing the marker right
+  after the scrape (before the cache write)
   lets a second caller see no marker AND no cache entry and pay a duplicate
   scrape credit. `_firecrawl_scrape` retries once on 429 and returns None on
   any failure so the Wayback path always runs.

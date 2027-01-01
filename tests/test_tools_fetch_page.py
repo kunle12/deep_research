@@ -11,6 +11,7 @@ import respx
 from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolResult
 from deep_research.tools import build_tool_registry
+from deep_research.tools.fetch_page import _PageCache
 
 
 @pytest.mark.asyncio
@@ -171,6 +172,60 @@ async def test_firecrawl_rescue_single_flight(tmp_path, monkeypatch) -> None:
     )
     assert r1.error is None and r2.error is None
     assert scrape_route.call_count == 1  # single-flight — not 2 billed scrapes
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_firecrawl_rescue_single_flight_rechecks_cache_after_owner_finishes(
+    tmp_path, monkeypatch
+) -> None:
+    """A caller that raced with the owner must reuse the cached rescue."""
+    cfg = _rescue_cfg(tmp_path, monkeypatch)
+    url = "https://blocked.test/race"
+    respx.get(url).mock(return_value=httpx.Response(403, text=_BLOCKED_HTML))
+    scrape_route = respx.post(FIRECRAWL_SCRAPE_ENDPOINT).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "markdown": "rescued body text. " * 15,
+                    "metadata": {"title": "Race"},
+                },
+            },
+        )
+    )
+    reg = await build_tool_registry(cfg)
+
+    orig_aget = _PageCache.aget
+    late_task: asyncio.Task | None = None
+    late_aget_calls = 0
+    paused = asyncio.Event()
+    resume = asyncio.Event()
+
+    async def patched_aget(self, target_url: str):
+        nonlocal late_aget_calls
+        cached = await orig_aget(self, target_url)
+        if asyncio.current_task() is late_task:
+            late_aget_calls += 1
+            # Call 1 is fetch_page's main cache check; call 2 is the rescue's
+            # cache check just before it acquires the single-flight lock.
+            if late_aget_calls == 2:
+                paused.set()
+                await resume.wait()
+        return cached
+
+    monkeypatch.setattr(_PageCache, "aget", patched_aget)
+
+    owner_task = asyncio.create_task(reg.call("fetch_page", {"url": url}))
+    late_task = asyncio.create_task(reg.call("fetch_page", {"url": url}))
+    await paused.wait()
+    r1 = await owner_task
+    resume.set()
+    r2 = await late_task
+
+    assert r1.error is None and r2.error is None
+    assert scrape_route.call_count == 1
 
 
 @pytest.mark.asyncio

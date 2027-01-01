@@ -106,8 +106,10 @@ systemctl --user disable --now deep-research-web.service   # before system insta
   reverse proxy and redact the share prefix there (`access_log off` for it).
   If you re-enable uvicorn access logs, add a redacting formatter first.
 - **Units follow the installing user.** The user unit uses `%h`; the system
-  installer rewrites the template's `/home/researcher` paths to the invoking
-  user before installing.
+  installer rewrites the template's `/home/researcher` paths and
+  `User=`/`Group=researcher` to the invoking user before installing. Preview
+  the rendered unit without root via
+  `bash deploy/install-system-service.sh --render-only`.
 - **Updating the code.** `git pull`, then `uv sync` (or `uv sync --extra dev`),
   then `systemctl restart deep-research-web.service`. A venv rebuild while the
   service is running is fine; restart after the sync.

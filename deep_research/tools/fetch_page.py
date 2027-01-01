@@ -626,12 +626,12 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
         """
         own = False
         result: Any = None
-        # A caller may have started its direct fetch before another caller
-        # finished the rescue. Re-check the cache before spending another credit.
-        existing = await page_cache.aget(target_url)
-        if existing is not None and existing[0] == "firecrawl" and existing[2].strip():
-            cached_text = existing[2]
-            cached_title = existing[1] or target_url
+
+        def _cached_rescue(cached: tuple[str, str, str] | None) -> ToolResult | None:
+            if cached is None or cached[0] != "firecrawl" or not cached[2].strip():
+                return None
+            cached_text = cached[2]
+            cached_title = cached[1] or target_url
             return ToolResult(
                 content=_annotate_firecrawl(cached_text, target_url),
                 citations=[
@@ -645,9 +645,21 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                     )
                 ],
             )
+
+        # A caller may have started its direct fetch before another caller
+        # finished the rescue. Re-check the cache before spending another credit.
+        cached_result = _cached_rescue(await page_cache.aget(target_url))
+        if cached_result is not None:
+            return cached_result
         async with _in_flight_lock:
             fut = _in_flight_rescues.get(target_url)
             if fut is None:
+                # The previous owner can finish, cache its result, and pop its
+                # in-flight entry between our first cache check and acquiring
+                # this lock. Re-check under the lock before spending a credit.
+                cached_result = _cached_rescue(await page_cache.aget(target_url))
+                if cached_result is not None:
+                    return cached_result
                 try:
                     await quota.acquire(
                         "firecrawl", cfg.firecrawl_rescue_max_per_session

@@ -371,3 +371,21 @@ Python 3.11 while the workflow runs Python 3.12; the Linux `rpds` wheel's stub
 uses PEP 695 type-parameter syntax that mypy rejects while emulating 3.11. The
 mypy target now matches the CI runtime (3.12); `requires-python` remains
 `>=3.11,<3.14`.
+
+## Deployment follow-up (2027-01-01)
+
+While redeploying `7250757` to `jetpack2`, two latent issues were found and
+fixed:
+
+- `deploy/install-system-service.sh` rewrote `/home/researcher` paths for a
+  non-researcher installing user but left `User=researcher` / `Group=researcher`,
+  so systemd exited with `217/USER` on hosts without that account. The installer
+  now retargets paths and both user fields, validates that the service user
+  exists before writing the unit, and supports a rootless `--render-only`
+  preview. Regression tests cover rendering and the invalid-user refusal.
+- Firecrawl rescue single-flight still had a cache/lock race: a caller whose
+  first cache check returned empty could pause while the owner cached its result
+  and popped the in-flight future, then acquire the lock, miss both, and start a
+  second paid scrape. `_rescue_blocked()` now re-checks the cache under the
+  lock. A deterministic regression test pauses the late caller at that point;
+  it records two scrapes on the old code and one with the fix.
