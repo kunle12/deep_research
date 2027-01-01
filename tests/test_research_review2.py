@@ -964,3 +964,28 @@ async def test_verified_critic_no_work_stops_after_one_iteration(
     assert any(
         "proposed no valid work" in gap for gap in report.coverage.open_gaps
     )
+
+
+def test_token_counting_has_offline_fallback(monkeypatch) -> None:
+    from deep_research.llm import tokens
+
+    tokens.encoding_for_model.cache_clear()
+    tokens._cl100k_encoding.cache_clear()
+
+    def unavailable(*_: Any, **__: Any) -> None:
+        raise OSError("network disabled")
+
+    monkeypatch.setattr(tokens.tiktoken, "encoding_for_model", unavailable)
+    monkeypatch.setattr(tokens.tiktoken, "get_encoding", unavailable)
+    try:
+        encoding = tokens.encoding_for_model("gpt-4")
+        assert encoding.name == "cl100k_base"
+        assert encoding.encode("") == []
+        assert len(encoding.encode("hello world")) > 0
+        assert tokens.count_message_tokens([], "gpt-4") == 2
+        assert tokens.count_message_tokens(
+            [{"role": "user", "content": "hello"}], "gpt-4"
+        ) > 2
+    finally:
+        tokens.encoding_for_model.cache_clear()
+        tokens._cl100k_encoding.cache_clear()

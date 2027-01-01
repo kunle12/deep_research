@@ -337,7 +337,7 @@ Resolved:
     evidence/citation input, their source records are marked unsupported, and a
     visible blocked-source reason is recorded. Corrected work remains visible.
 
-Final gate after these fixes: **1,085 passed, 4 skipped, 83.52% coverage**,
+Final gate after these fixes: **1,086 passed, 4 skipped, 83.53% coverage**,
 ruff clean, scoped mypy clean.
 
 Residual limitations after this review:
@@ -350,3 +350,18 @@ Residual limitations after this review:
 - Fetch/PDF response-size caps are checked after httpx has buffered a response
   (pre-existing). They still bound downstream processing but do not prevent the
   initial allocation; streaming byte caps remain future work.
+
+## CI follow-up (2027-01-01)
+
+The GitHub `quality` workflow failed on a fresh runner although the local gate
+passed. `tiktoken` had no cached `cl100k_base` BPE file there, so
+`tiktoken.encoding_for_model()` tried to download it; the autouse hermetic
+socket guard correctly blocked that download and many token-counting tests
+raised `ConnectionError`/`KeyError`. Local runs had the cached encoding, which
+masked the dependency.
+
+`llm/tokens.py` now caches tiktoken lookups and the `cl100k_base` fallback, and
+degrades to a deterministic UTF-8 byte estimate (~4 bytes/token) when the BPE
+data is unavailable. A regression test simulates the unavailable-download
+case. Verified with a fresh empty `TIKTOKEN_CACHE_DIR` as well as the normal
+suite.

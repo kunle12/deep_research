@@ -1257,6 +1257,9 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   remain lower caps. The process limit does not cover multiple worker processes.
   A resumed verified invocation creates a fresh tracker and clears the persisted
   `budget_exhausted` flag; budget usage is per invocation, not cumulative.
+  `llm/tokens.py` caches tiktoken lookups and falls back to a deterministic
+  UTF-8 byte heuristic if the tiktoken BPE data cannot be downloaded, so token
+  budgeting and hermetic tests do not require network access.
 - **Retrieval safety:** all model-controlled fetch/HEAD/direct-PDF/browser
   navigation uses `tools/url_policy.py` (http/https, no credentials, public DNS
   addresses only, manual redirect revalidation, and connection-time IP pinning
