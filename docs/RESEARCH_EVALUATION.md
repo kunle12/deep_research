@@ -37,6 +37,30 @@ engine="verified")` against temporary library, checkpoint, page-cache, and
 source-store directories. It records the result or an explicit run error; a
 recorded live exception is scored as `failed`, never silently `not_evaluated`.
 
+For canary arms, select tasks explicitly and override only the arm knobs:
+
+```bash
+# legacy baseline on one academic task, pinned to the legacy academic route
+.venv/bin/python scripts/eval_research.py --live --config config.yaml \
+  --engine legacy --route academic --arm legacy-academic \
+  --task-id academic-short-sleep-exam-design \
+  --max-llm-calls 24 --max-tool-calls 40 --max-tokens 160000 --wall-clock-s 900 \
+  --save-results path/to/raw.json --output path/to/scores.json
+
+# verified shared profile, planning/recon enabled (the config default)
+.venv/bin/python scripts/eval_research.py --live --config config.yaml \
+  --engine verified --route academic --arm verified-academic-planning \
+  --task-id academic-short-sleep-exam-design \
+  --max-llm-calls 24 --max-tool-calls 40 --max-tokens 160000 --wall-clock-s 900 \
+  --save-results path/to/raw.json --output path/to/scores.json
+```
+
+`--planning` / `--no-planning` and `--recon` / `--no-recon` override those
+config switches for the run. `--route deep|academic` pins the route to avoid
+classifier drift between arms. `--task-id` is repeatable and preserves task-file
+order; `--limit` then caps the selection. `--save-results` stores raw rows
+reusable with `--results`. Live outputs record the arm label and run spec.
+
 ## Metrics and interpretation
 
 - **citation_validity**: every report citation must resolve to a captured
