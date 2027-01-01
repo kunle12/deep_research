@@ -132,7 +132,10 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+# Type-check against the runtime used by CI (and a supported project version).
+# Some third-party stubs now use PEP 695 type-parameter syntax, which mypy
+# rejects while emulating Python 3.11 even though the package still supports it.
+python_version = "3.12"
 strict = false
 warn_unused_ignores = true
 warn_redundant_casts = true

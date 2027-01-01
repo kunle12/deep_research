@@ -337,7 +337,7 @@ Resolved:
     evidence/citation input, their source records are marked unsupported, and a
     visible blocked-source reason is recorded. Corrected work remains visible.
 
-Final gate after these fixes: **1,086 passed, 4 skipped, 83.53% coverage**,
+Final gate after these fixes: **1,086 passed, 4 skipped, 83.54% coverage**,
 ruff clean, scoped mypy clean.
 
 Residual limitations after this review:
@@ -365,3 +365,9 @@ degrades to a deterministic UTF-8 byte estimate (~4 bytes/token) when the BPE
 data is unavailable. A regression test simulates the unavailable-download
 case. Verified with a fresh empty `TIKTOKEN_CACHE_DIR` as well as the normal
 suite.
+
+That rerun then surfaced a second CI-only issue: mypy was configured for target
+Python 3.11 while the workflow runs Python 3.12; the Linux `rpds` wheel's stub
+uses PEP 695 type-parameter syntax that mypy rejects while emulating 3.11. The
+mypy target now matches the CI runtime (3.12); `requires-python` remains
+`>=3.11,<3.14`.
