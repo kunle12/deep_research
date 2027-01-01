@@ -55,6 +55,7 @@ from deep_research.tools.provider_quota import ProviderQuota, ProviderQuotaExcee
 from deep_research.tools.url_policy import (
     URLPolicyError,
     make_policy_transport,
+    policy_request,
     validate_public_url,
 )
 
@@ -352,27 +353,12 @@ async def _fetch(
         "Accept": "text/html,application/xhtml+xml,application/pdf,*/*;q=0.8",
         "Accept-Language": "en,en-US;q=0.9",
     }
-    from urllib.parse import urljoin
-
-    current = url
     async with httpx.AsyncClient(
         timeout=timeout_s,
         follow_redirects=False,
         transport=make_policy_transport(),
     ) as client:
-        for hop in range(6):
-            await validate_public_url(current)
-            resp = await client.get(current, headers=headers)
-            if resp.is_redirect:
-                if hop >= 5:
-                    raise URLPolicyError("too many redirects")
-                location = resp.headers.get("location")
-                if not location:
-                    raise URLPolicyError("redirect response has no Location header")
-                current = urljoin(current, location)
-                continue
-            return resp
-    raise URLPolicyError("too many redirects")
+        return await policy_request(client, "GET", url, headers=headers)
 
 
 def _year_from_date(value: str | None) -> int | None:

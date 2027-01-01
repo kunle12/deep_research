@@ -60,6 +60,20 @@ async def run_live(tasks: list[dict], config_path: str, limit: int | None) -> li
     return results
 
 
+def recorded_from_live(rows: list[dict]) -> dict[str, dict]:
+    """Convert live-run rows to scorer inputs, preserving explicit errors."""
+    recorded: dict[str, dict] = {}
+    for row in rows:
+        task_id = str(row.get("task_id") or "")
+        if not task_id:
+            continue
+        if row.get("error"):
+            recorded[task_id] = {"_error": row["error"]}
+        elif row.get("result") is not None:
+            recorded[task_id] = row["result"]
+    return recorded
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", default="tests/eval/golden_tasks.json")
@@ -83,10 +97,7 @@ def main() -> int:
             recorded = {k: v for k, v in raw.items() if isinstance(v, dict)}
     if args.live:
         live_rows = asyncio.run(run_live(tasks, args.config, args.limit or None))
-        recorded = {}
-        for row in live_rows:
-            if row.get("result") is not None:
-                recorded[row["task_id"]] = row["result"]
+        recorded = recorded_from_live(live_rows)
 
     task_scores = []
     for task in tasks:

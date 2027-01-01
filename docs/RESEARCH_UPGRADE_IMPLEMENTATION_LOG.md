@@ -2,7 +2,7 @@
 
 Status: implementation complete for the accepted plan, offline verification
 complete; live canary measurements and rollout-gate sign-off remain pending.
-Adversarial review is recorded at the end after it runs.
+Two adversarial reviews are recorded at the end.
 
 ## M0 — Evaluation harness, hermetic tests, manifest
 
@@ -227,23 +227,27 @@ Resolved in post-review hardening:
    use unique keys rather than summed source IDs. Syndication/shared-publisher
    detection beyond canonical work/URL identity remains a documented limitation.
 8. **Extraction consuming omitted sources:** only snapshots actually included in
-   the prompt are marked extracted; truncated extraction output leaves sources
-   eligible for retry.
+   the prompt are marked extracted; long snapshots advance by offset-tracked
+   chunks only after a terminal verdict, and truncated extraction output leaves
+   sources eligible for retry. A transient semantic-verifier failure keeps the
+   source retryable instead of consuming it for the rest of the run.
 9. **Page/offset validation:** whitespace-normalized quotes now retain original
-   offsets; asserted pages are checked when a page map exists and are marked
-   unverified when a page claim cannot be validated.
+   offsets. Asserted pages are checked when a page map exists (a mismatch is
+   unverified); with no page map the label is advisory metadata and does not
+   invalidate an otherwise exact, semantically supported quote.
 10. **Long-sentence repair truncation:** deterministic repair removes the full
     original failed sentence, not the 800-char display prefix; regression test
     covers a >800-char sentence.
-11. **Planning/replan edge cases:** fallback plans include every required facet
-    (never truncated by breadth) and are validated with errors recorded; facet
+11. **Planning/replan edge cases:** fallback plans include every required
+    (deduplicated, brief-capped) facet and are validated with errors recorded;
+    brief facets are capped to `research.max_subquestions`; facet
     matching requires normalized substring/all significant tokens (including
     short tokens such as AI/EU); plan patches rebuild facet maps after revisions,
     enforce facet/question caps, and log only actually accepted questions;
     recon reports `BUDGET_EXHAUSTED` and note-cap stops as partial.
-12. **Coverage gap loss:** `_rebuild_coverage` merges previously recorded
-    critic/replan/final-cap gaps into recomputed coverage instead of replacing
-    them; regression test covers preservation.
+12. **Coverage gap loss:** `_rebuild_coverage` preserves externally recorded
+    critic/replan/final-cap/evidence gaps while rebuilding per-facet gap text
+    from the current claims (so resolved facets do not keep stale auto-gaps).
 13. **Owner/path scoping:** `SourceStore` validates owner and containment;
     multi-user roots derive owner from the user-id directory; web jobs use
     owner checkpoint directories while retaining the `<run_id>.user` sidecar for
@@ -261,3 +265,88 @@ Remaining explicit limitations (not silently claimed as solved):
   across unrelated domains, shared authors/publisher) is not fully modeled.
 - Live canary/rollout-gate measurements remain pending; default engine stays
   legacy.
+
+## Second adversarial review (2027-01-01)
+
+A second read-only adversarial subagent reviewed `7401eb4` against its parent
+and reported 15 prioritized findings plus additional confirmed lower-priority
+issues. Each was checked against the code, reproduced where feasible, and fixed
+with regression coverage in `tests/test_research_review2.py`.
+
+Resolved:
+
+1. **Multi-facet coverage was impossible:** the extraction prompt requested a
+   `facet_id` but never supplied the facet catalogue. The prompt now includes
+   every facet ID/question/acceptance criterion, invalid IDs get a deterministic
+   fallback from the sub-question that cited the source when unambiguous, and a
+   two-facet prompt-driven test proves both facets can become covered.
+2. **Page assertions could never validate:** no production path populated
+   `page_map`. A missing map no longer rejects a quote (the page label is
+   advisory metadata); a supplied map is still checked and a mismatch rejects.
+   Long snapshots now use persisted character offsets and are advanced only
+   after a terminal verdict, so the tail is not lost or marked extracted early.
+3. **Transient verifier failure consumed sources:** semantic-verifier
+   exceptions/incomplete responses now leave affected sources retryable, and
+   only completed terminal verdicts retire a source or advance a chunk.
+4. **Post-write verification bypass:** short sentences (previously <35 chars),
+   headings, and blockquotes are now verified; code fences, link definitions,
+   table separators, and horizontal rules are the only skipped markup. The
+   verifier prompt marks purely structural text as a non-claim. The claim-cap
+   overflow remains an `insufficient` record. Per-sentence evidence digests are
+   now bounded by `max_context_tokens` rather than always consuming 12k chars.
+5. **Legacy first-iteration resume skipped the critic:** `next_iteration == 0`
+   is now a valid v2 boundary (`_resume_start_iteration`), with the old
+   iteration+1 fallback limited to older checkpoints.
+6. **Scholarly provider starvation/pagination gaps:** search builds a fair
+   interleaved prefix from every provider, merges it, then applies offset/limit
+   (so OpenAlex can no longer fill every page before Crossref). Canonical IDs
+   are DOI/arXiv-first and source independence recognizes OpenAlex/S2 keys.
+7. **Stale coverage gaps:** `_rebuild_coverage` preserves external critic/replan/
+   final-cap gaps but rebuilds the generated per-facet gap strings from current
+   claims; a facet that becomes covered no longer keeps "no verified claim".
+8. **Sanitizer missed parenthesized bare URLs:** the bare-URL lookbehind no
+   longer exempts `(`, while allowed markdown links remain untouched.
+9. **Plan patches bypassed validation:** patches now operate on a candidate copy
+   and reject newly introduced validation errors (dependency cycles, dangling
+   facet references, orphan added facets). The critic parser now actually parses
+   `revise_facets`/dependencies rather than leaving that API dead. Required brief
+   facets are deduplicated and capped to `max_subquestions`, and fallback plans
+   accept that cap, so oversized briefs cannot run an over-limit plan.
+10. **Resume stuck as budget-exhausted:** a valid resume creates a fresh tracker
+    and clears the persisted `budget_exhausted`/coverage flag explicitly (the
+    budget is per invocation, not cumulative).
+11. **Evaluation accounting:** `partial` is a separate summary bucket (was
+    counted as failed), `--live` exceptions remain failed recorded results, and
+    blocked/failed source records cannot satisfy citation validity or source
+    diversity.
+12. **Lower-priority regressions/fixes:** HEAD probes follow and revalidate
+    redirects via the shared `policy_request`; legacy manifests get elapsed
+    time and include POST-role models; owner-scoped checkpoint discard removes
+    the root `.user` sidecar; the hermetic getaddrinfo fixture reads `family`
+    from the correct argument; `max_recon_queries=0` runs no query; failed
+    source records are excluded from sanitizer/bibliography provenance;
+    all-empty web-search backends return success-with-no-results instead of an
+    error; the pinned DNS backend is verified after installation; extracting a
+    long source drains candidates without starving later citations; empty-query
+    early returns no longer leak ContextVar state; citation dedupe preserves
+    `source_id`/retraction metadata; a completed-coverage critic that proposes no
+    work now advances iteration and stops deterministically; and arxiv-ID-only
+    citations survive the prose filter without requiring a URL.
+13. **Retraction enforcement in verified runs:** `scholarly_search` citations
+    now carry `retraction_status`; retracted citations are removed from
+    evidence/citation input, their source records are marked unsupported, and a
+    visible blocked-source reason is recorded. Corrected work remains visible.
+
+Final gate after these fixes: **1,085 passed, 4 skipped, 83.52% coverage**,
+ruff clean, scoped mypy clean.
+
+Residual limitations after this review:
+- Optional page-map validation is fail-closed only when a page map exists; no
+  production extractor currently emits a page map, so page numbers are advisory
+  metadata rather than independently checked coordinates.
+- Verified budgets are per invocation: a resume starts with fresh call/token/
+  time allowances (the old exhaustion flag is cleared) rather than carrying
+  cumulative usage across checkpoint invocations.
+- Fetch/PDF response-size caps are checked after httpx has buffered a response
+  (pre-existing). They still bound downstream processing but do not prevent the
+  initial allocation; streaming byte caps remain future work.

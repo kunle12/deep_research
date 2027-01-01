@@ -249,6 +249,9 @@ class ResearchState(BaseModel):
     next_iteration: int = 0
     subquestion_attempts: dict[str, int] = Field(default_factory=dict)
     extracted_source_ids: list[str] = Field(default_factory=list)
+    # Next unread character for long snapshots.  A source only moves to
+    # ``extracted_source_ids`` after its final chunk has been processed.
+    extracted_source_offsets: dict[str, int] = Field(default_factory=dict)
     evidence_errors: list[str] = Field(default_factory=list)
     profile: str = ""
     plan_versions: int = 1
@@ -264,8 +267,34 @@ class ResearchState(BaseModel):
         """Dedup by url, keep highest confidence."""
         for c in new_citations:
             cur = existing.get(c.url)
-            if cur is None or cur.confidence_score < c.confidence_score:
+            if cur is None:
                 existing[c.url] = c
+                continue
+            # Provenance and retraction flags are facts about the source, not
+            # confidence-ranked metadata.  Keep them when a later, more
+            # confident citation for the same URL lacks them.  In particular,
+            # a paper-analysis citation (no source_id) must not erase the
+            # source snapshot linkage from a tool-returned citation.
+            base, other = (
+                (c, cur) if cur.confidence_score < c.confidence_score else (cur, c)
+            )
+            updates: dict[str, object] = {}
+            for field in (
+                "source_id",
+                "canonical_id",
+                "doi",
+                "arxiv_id",
+                "pdf_url",
+                "retraction_status",
+                "year",
+                "venue",
+                "authors",
+            ):
+                if not getattr(base, field, None) and getattr(other, field, None):
+                    updates[field] = getattr(other, field)
+            if len(other.snippet) > len(base.snippet):
+                updates["snippet"] = other.snippet
+            existing[c.url] = base.model_copy(update=updates) if updates else base
         return existing
 
     def absorb_citations(self, new_citations: list[Citation]) -> None:

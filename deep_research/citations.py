@@ -80,8 +80,6 @@ def filter_citations_to_referenced(
     contains no references at all.
     """
     referenced = extract_urls_from_markdown(markdown)
-    if not referenced:
-        return []
     kept: list[Citation] = []
     for c in citations:
         if normalize_url(c.url) in referenced:

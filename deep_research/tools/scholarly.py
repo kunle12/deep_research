@@ -8,7 +8,7 @@ from typing import Any
 
 from deep_research.config import AgentTopConfig
 from deep_research.llm.tool_loop import ToolRegistry, ToolResult
-from deep_research.research.scholarly import ScholarlyService, ScholarlyWork
+from deep_research.research.scholarly import ScholarlyService, ScholarlyWork, canonical_key
 from deep_research.state import Citation, ToolName
 
 logger = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ RELATED_SCHEMA = {
 
 def _work_dict(work: ScholarlyWork) -> dict[str, Any]:
     return {
-        "canonical_id": work.canonical_id,
+        "canonical_id": canonical_key(work),
         "title": work.title,
         "authors": work.authors,
         "year": work.year,
@@ -99,7 +99,8 @@ def _citation(work: ScholarlyWork) -> Citation:
         year=work.year,
         venue=work.venue or None,
         cited_by_count=work.cited_by_count,
-        canonical_id=work.canonical_id or None,
+        canonical_id=canonical_key(work) or None,
+        retraction_status=work.retraction_status,
     )
 
 

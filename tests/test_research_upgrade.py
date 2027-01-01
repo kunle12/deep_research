@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import socket
 from types import SimpleNamespace
 from typing import Any
@@ -479,7 +480,21 @@ class _FakeClient:
                 "Creatine improved memory in the trial [source](https://example.com/study)."
             )
         if "You verify report sentences" in prompt:
-            return _Resp(json.dumps({"claims": [{"claim_id": 0, "status": "supported", "explanation": "entailed"}]}))
+            claim_ids = [int(x) for x in re.findall(r"CLAIM_ID: (\d+)", prompt)]
+            return _Resp(
+                json.dumps(
+                    {
+                        "claims": [
+                            {
+                                "claim_id": cid,
+                                "status": "supported",
+                                "explanation": "entailed",
+                            }
+                            for cid in claim_ids
+                        ]
+                    }
+                )
+            )
         return _Resp(json.dumps({"ok": True}))
 
 

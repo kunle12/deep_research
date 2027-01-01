@@ -34,6 +34,17 @@ _VALID_STATUS = {
 }
 
 
+@dataclass
+class _SourceChunk:
+    """The exact excerpt of one snapshot that was shown to the extractor."""
+
+    source_id: str
+    snapshot: SourceSnapshot
+    record: SourceRecord | None
+    text: str
+    start: int
+
+
 def normalize_whitespace(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
@@ -101,6 +112,8 @@ def _independence_key(source_id: str, state: ResearchState) -> str:
                 return re.sub(r"v\d+$", "", cid)
             if re.match(r"^10\.", cid):
                 return "doi:" + cid
+            if cid.startswith(("openalex:", "s2:")):
+                return cid
         urls = [rec.final_url, rec.requested_url]
     for url in urls:
         if not url:
@@ -129,6 +142,8 @@ async def extract_round_evidence(
     *,
     max_context_tokens: int | None = None,
     max_items: int = 40,
+    source_facets: dict[str, list[str]] | None = None,
+    included_sids: list[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Extract, quote-validate, then independently semantically verify claims.
 
@@ -151,20 +166,48 @@ async def extract_round_evidence(
 
     max_chars = max(2000, min(24000, int((max_context_tokens or 131072) * 0.35)))
     blocks: list[str] = []
-    included: list[tuple[str, SourceSnapshot, SourceRecord | None]] = []
+    included: list[_SourceChunk] = []
     used = 0
     for sid, snap, rec in selected:
-        header = f"SOURCE_ID: {sid}\nURL: {_source_url(rec)}\nTITLE: {rec.title if rec else ''}\nTEXT:\n"
+        start = max(0, state.extracted_source_offsets.get(sid, 0))
+        if start >= len(snap.text):
+            if sid not in state.extracted_source_ids:
+                state.extracted_source_ids.append(sid)
+            state.extracted_source_offsets.pop(sid, None)
+            continue
+        remaining_text = snap.text[start:]
+        header = (
+            f"SOURCE_ID: {sid}\nURL: {_source_url(rec)}\n"
+            f"TITLE: {rec.title if rec else ''}\n"
+            f"CHUNK: chars {start}-{start + len(remaining_text)} of {len(snap.text)}\nTEXT:\n"
+        )
         remaining = max_chars - used - len(header)
         if remaining <= 200:
             break
-        text = snap.text[:remaining]
+        text = remaining_text[:remaining]
         blocks.append(header + text)
-        included.append((sid, snap, rec))
+        included.append(_SourceChunk(sid, snap, rec, text, start))
         used += len(header) + len(text)
     if not blocks:
         return [], []
-    prompt = load_prompt_template("evidence_source").replace("{query}", state.query)
+    if included_sids is not None:
+        included_sids.extend(chunk.source_id for chunk in included)
+    facet_catalog = json.dumps(
+        [
+            {
+                "id": facet.id,
+                "question": facet.question[:500],
+                "acceptance_criteria": facet.acceptance_criteria[:3],
+            }
+            for facet in state.plan.facets
+        ],
+        ensure_ascii=False,
+    )
+    prompt = (
+        load_prompt_template("evidence_source")
+        .replace("{query}", state.query)
+        .replace("{facets}", facet_catalog)
+    )
     prompt = prompt.replace("{sources}", "\n\n".join(blocks))
     try:
         resp = await client.chat.completions.create(
@@ -192,8 +235,9 @@ async def extract_round_evidence(
     if not isinstance(items, list):
         return ["evidence extraction returned no claims list"], []
     truncated = len(items) > max_items
-    included_by_id = {sid: (snap, rec) for sid, snap, rec in included}
+    included_by_id = {chunk.source_id: chunk for chunk in included}
     valid_facets = {f.id for f in state.plan.facets}
+    source_facets = source_facets or {}
     errors: list[str] = []
     provisional: list[dict[str, Any]] = []
     counter = len(state.evidence_spans)
@@ -209,21 +253,30 @@ async def extract_round_evidence(
         ev_id = f"ev_{counter}"
         claim_id = f"cl_{counter}"
         stance = str(item.get("stance") or "supports").lower()
-        snap_rec = included_by_id.get(sid)
+        if stance not in {"supports", "contradicts", "unclear"}:
+            stance = "unclear"
+        chunk = included_by_id.get(sid)
         explanation = ""
-        if snap_rec is None:
+        span_start: int | None
+        span_end: int | None
+        if chunk is None:
             status = "unverified"
-            start = end = None
+            span_start = span_end = None
             kind = "source_not_in_prompt"
             explanation = "source_id was not included in this extraction prompt"
         else:
-            snap, _rec = snap_rec
-            status, start, end, kind = validate_quote(snap.text, quote)
+            snap = chunk.snapshot
+            status, span_start, span_end, kind = validate_quote(chunk.text, quote)
+            if span_start is not None and span_end is not None:
+                span_start += chunk.start
+                span_end += chunk.start
             page_claim = str(item.get("page_or_section") or "").strip()[:80]
             if status == "verified" and page_claim:
                 if not snap.page_map:
-                    status = "unverified"
-                    explanation = "page/section asserted but no page mapping exists for snapshot"
+                    # Not every extractor (or snapshot) has a page map. A page
+                    # label is optional metadata, not a reason to discard an
+                    # otherwise exact, independently verified quote.
+                    explanation = "page/section not independently validated (no page map)"
                 else:
                     page_text = snap.page_map.get(page_claim)
                     if page_text is None:
@@ -240,8 +293,8 @@ async def extract_round_evidence(
             quote=quote,
             claim=claim_text,
             claim_id=claim_id,
-            start=start,
-            end=end,
+            start=span_start,
+            end=span_end,
             page_or_section=str(item.get("page_or_section") or "")[:80],
             extraction_method="llm",
             validation_status=status,  # type: ignore[arg-type]
@@ -250,7 +303,22 @@ async def extract_round_evidence(
         )
         facet_id = str(item.get("facet_id") or "")[:80]
         if facet_id not in valid_facets:
-            facet_id = ""
+            invalid_facet = facet_id
+            candidates = {
+                candidate
+                for candidate in source_facets.get(sid, [])
+                if candidate in valid_facets
+            }
+            if len(candidates) == 1:
+                facet_id = next(iter(candidates))
+            elif len(valid_facets) == 1:
+                facet_id = next(iter(valid_facets))
+            else:
+                facet_id = ""
+            if not facet_id and (invalid_facet or len(valid_facets) > 1):
+                errors.append(
+                    f"{ev_id}: facet_id {invalid_facet!r} is blank or invalid and unmapped"
+                )
         claim = Claim(
             id=claim_id,
             text=claim_text,
@@ -267,7 +335,7 @@ async def extract_round_evidence(
                 "claim": claim,
                 "span": span,
                 "stance": stance,
-                "record": snap_rec[1] if snap_rec is not None else None,
+                "record": chunk.record if chunk is not None else None,
                 "sub_question_id": str(item.get("sub_question_id") or "")[:80],
             }
         )
@@ -325,6 +393,14 @@ async def extract_round_evidence(
             errors.append(f"claim semantic verification failed: {type(exc).__name__}: {exc}")
 
     verified_ids: list[str] = []
+    semantic_missing = {
+        p["claim"].id for p in quote_verified if p["claim"].id not in semantic_status
+    }
+    if semantic_missing:
+        errors.append(
+            f"claim semantic verification missing for {len(semantic_missing)} claim(s); "
+            "sources retained for retry"
+        )
     for p in provisional:
         pclaim: Claim = p["claim"]
         pspan: EvidenceSpan = p["span"]
@@ -333,7 +409,16 @@ async def extract_round_evidence(
         if pspan.validation_status == "verified" and sem is not None:
             st, explanation = sem
             if st == "supported":
-                pclaim.status = "contradicted" if stance == "contradicts" else "supported"
+                if stance == "contradicts":
+                    pclaim.status = "contradicted"
+                elif stance == "supports":
+                    pclaim.status = "supported"
+                else:
+                    # The extractor explicitly said the stance was unclear.
+                    # A supporting quote verifier result cannot turn that into
+                    # positive evidence for the writer.
+                    pclaim.status = "unverified"
+                    errors.append(f"{pspan.id}: semantic support with unclear stance")
             elif st in {"partially_supported", "unsupported", "contradicted", "insufficient"}:
                 pclaim.status = st  # type: ignore[assignment]
             else:
@@ -390,9 +475,25 @@ async def extract_round_evidence(
             f"extraction returned {len(items)} claims > max_items={max_items}; sources retained for retry"
         )
     else:
-        for sid, _, _ in included:
-            if sid not in state.extracted_source_ids:
-                state.extracted_source_ids.append(sid)
+        # A transient semantic-verifier failure (for example an exception or
+        # an incomplete response) is retryable.  Do not permanently consume a
+        # source for the rest of the run when its claims were never actually
+        # judged.  Long snapshots advance by the exact chunk that was shown.
+        unresolved_sids = {
+            p["span"].source_id
+            for p in quote_verified
+            if p["claim"].id in semantic_missing
+        }
+        for chunk in included:
+            if chunk.source_id in unresolved_sids:
+                continue
+            new_offset = chunk.start + len(chunk.text)
+            if new_offset >= len(chunk.snapshot.text):
+                if chunk.source_id not in state.extracted_source_ids:
+                    state.extracted_source_ids.append(chunk.source_id)
+                state.extracted_source_offsets.pop(chunk.source_id, None)
+            else:
+                state.extracted_source_offsets[chunk.source_id] = new_offset
     return errors, verified_ids
 
 
@@ -470,19 +571,28 @@ def coverage_context(state: ResearchState, remaining_budget: str = "") -> str:
 
 def _allowed_urls(state: ResearchState) -> set[str]:
     allowed: set[str] = set()
+    available_ids = {
+        record.source_id
+        for record in state.source_records.values()
+        if record.access_status == "available"
+    }
     for rec in state.source_records.values():
+        if rec.access_status != "available":
+            continue
         for url in (rec.final_url, rec.requested_url):
             if url:
                 allowed.add(normalize_url(url))
     for c in state.citations.values():
-        if c.url:
+        if c.url and c.source_id in available_ids:
             allowed.add(normalize_url(c.url))
     return allowed
 
 
 _MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 _AUTOLINK = re.compile(r"<(https?://[^>\s]+)>")
-_BARE = re.compile(r"(?<![\w(])https?://[^\s<>\[\]()]+")
+# Parenthesised bare URLs are common ("see (https://...)").  Markdown links
+# have already been handled above, so a leading "(" must not exempt a URL.
+_BARE = re.compile(r"(?<!\w)https?://[^\s<>\[\]()]+")
 
 
 def sanitize_report_citations(markdown: str, state: ResearchState) -> tuple[str, list[str]]:
@@ -518,18 +628,32 @@ def sanitize_report_citations(markdown: str, state: ResearchState) -> tuple[str,
 
 
 def split_claim_sentences(markdown: str, limit: int) -> tuple[list[str], int]:
-    """Extract factual sentences to verify, preserving exact substrings."""
+    """Extract report sentences to verify, preserving exact substrings.
+
+    Code fences, table separators, horizontal rules, and link definitions are
+    markup, not claims.  Headings and blockquotes are included because they can
+    make factual assertions; the verifier prompt says to mark purely structural
+    text as non-claims.
+    """
     sentences: list[str] = []
     skipped = 0
-    for raw in re.split(r"\n+", markdown):
+    in_fence = False
+    for raw in markdown.splitlines():
         line = raw.strip()
-        if not line or line.startswith("#") or line.startswith(">") or line.startswith("```"):
+        if line.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence or not line:
             continue
         if line.startswith("|") and set(line.replace("|", "").strip()) <= set("-: "):
             continue
+        if re.fullmatch(r"(?:[-*_]\s*){3,}", line):
+            continue
+        if re.match(r"^\[[^\]]+\]:\s+\S+", line):
+            continue
         for part in re.split(r"(?<=[.!?])\s+", line):
             s = part.strip()
-            if len(s) < 35 or not re.search(r"[A-Za-z0-9]", s):
+            if len(s) < 8 or not re.search(r"[A-Za-z0-9]", s):
                 continue
             if s.startswith("[unresolved") or s.startswith("Unavailable"):
                 continue
@@ -545,6 +669,7 @@ def _evidence_digest_for_sentence(
     state: ResearchState,
     url_to_sid: dict[str, str],
     source_texts: dict[str, str],
+    max_chars: int = 12000,
 ) -> str:
     refs = extract_urls_from_markdown(sentence)
     chunks: list[str] = []
@@ -562,7 +687,7 @@ def _evidence_digest_for_sentence(
             chunks.append(
                 f"VALIDATED CLAIM: {item.claim}\nQUOTE: {item.evidence}\nSOURCE: {item.source_url}"
             )
-    return "\n\n".join(chunks[:6])[:12000]
+    return "\n\n".join(chunks[:6])[:max_chars]
 
 
 @dataclass
@@ -608,8 +733,12 @@ async def verify_and_repair_report(
         return VerificationOutcome(status="insufficient", error="no claim-bearing sentences found")
 
     blocks = []
+    evidence_budget = max(2000, min(24000, int((max_context_tokens or 131072) * 0.35)))
+    evidence_per_sentence = max(300, evidence_budget // max(1, len(sentences)))
     for i, sentence in enumerate(sentences):
-        digest = _evidence_digest_for_sentence(sentence, state, url_to_sid, source_texts)
+        digest = _evidence_digest_for_sentence(
+            sentence, state, url_to_sid, source_texts, max_chars=evidence_per_sentence
+        )
         blocks.append(f"CLAIM_ID: {i}\nSENTENCE:\n{sentence}\nEVIDENCE:\n{digest}")
     prompt = load_prompt_template("verify_report").replace("{claims}", "\n\n".join(blocks))
     try:

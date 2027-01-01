@@ -64,6 +64,18 @@ def _save_legacy(state: ResearchState, run_id: str, config: AgentTopConfig) -> N
         )
 
 
+def _resume_start_iteration(state: ResearchState, *, resumed: bool) -> int:
+    # ``next_iteration == 0`` is a valid saved critic boundary for v2
+    # checkpoints (the iteration-0 researcher batch is complete, the critic has
+    # not run yet).  Only schema-1 checkpoints, which lack the field, need the
+    # old ``state.iteration + 1`` fallback.
+    if state.next_iteration > 0:
+        return state.next_iteration
+    if resumed and state.iteration > 0:
+        return state.iteration + 1
+    return 0
+
+
 async def deep_research(
     classified: ClassifiedQuery,
     original_query: str,
@@ -151,11 +163,7 @@ async def deep_research(
     # Flag to stop early on KeyboardInterrupt
     _interrupted = False
 
-    start_iteration = (
-        state.next_iteration
-        if state.next_iteration > 0
-        else (state.iteration + 1 if _resumed else 0)
-    )
+    start_iteration = _resume_start_iteration(state, resumed=_resumed)
     max_total_subq = config.research.max_subquestions
     researcher_sem = asyncio.Semaphore(config.research.max_parallel_subagents)
 

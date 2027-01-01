@@ -273,8 +273,11 @@ verified engine without removing the legacy routes:
   → evidence extraction/quote validation → evidence-aware critic/replan →
   writer → post-write verification and at most one bounded repair. Unsupported
   load-bearing sentences are removed/downgraded deterministically; extracted
-  claims are independently semantically verified before they can count toward
-  coverage. The report exposes
+  claims (with a visible facet catalogue) are independently semantically
+  verified before they can count toward coverage. Long snapshots are read in
+  chunks, transient verifier failures leave the source retryable, and final
+  verification covers short claims and headings too (code fences are skipped).
+  The report exposes
   `verification_status` (`supported`, `partially_verified`, `unsupported`,
   `insufficient`, or `not_applied`), claim counts, verification records,
   coverage gaps, contradictions, and captured source records. "Verified" means
@@ -291,7 +294,8 @@ verified engine without removing the legacy routes:
   are enforced by the verified run budget; queueing/retry time counts toward
   the deadline and writer/verification allowances are reserved up front.
   Budget exhaustion produces a partial/budget-exhausted result, not an
-  unqualified success.
+  unqualified success. A resumed invocation starts a fresh budget and clears
+  the prior `budget_exhausted` flag, so that flag describes this invocation.
 - URL fetch/HEAD/direct-PDF requests validate public destinations and pin the
   validated address at connection time; redirect hops are revalidated. PDF tools
   require managed roots/document IDs and `%PDF-`. Browser navigation is
@@ -300,10 +304,14 @@ verified engine without removing the legacy routes:
   subresources/redirects, so enable it only for trusted networks (blocked origin
   patterns are defense-in-depth, not a boundary).
 - Checkpoints include engine/profile metadata and reject cross-engine/profile
-  resume. Multi-user runs namespace checkpoints/source snapshots by user id.
+  resume; restored web jobs retain the saved engine/profile override.
+  Multi-user runs namespace checkpoints/source snapshots by user id.
 - Scholar metadata tools (`scholarly_search`, `scholarly_get`,
   `scholarly_related`) use OpenAlex + Crossref with pagination, date windows,
-  canonical dedupe, forward citations, and retraction flags. Academic graph
+  canonical dedupe, forward citations, and retraction flags. Pagination merges
+  provider prefixes before truncating so both providers' unique results remain
+  reachable. Verified runs exclude retracted records with a visible reason.
+  Academic graph
   edges carry provenance (`pdf_reference` / `llm_candidate` / `metadata`);
   unresolved nodes are excluded from the final graph and bibliography, and
   retracted works are excluded with a visible warning.

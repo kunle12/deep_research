@@ -149,6 +149,10 @@ def discard_checkpoint(
     try:
         path.unlink(missing_ok=True)
         path.with_suffix(".user").unlink(missing_ok=True)
+        if owner:
+            # Web jobs write the ownership sidecar at the checkpoint root;
+            # checkpoints now live under <root>/<owner>/.
+            path.parent.parent.joinpath(f"{run_id}.user").unlink(missing_ok=True)
         logger.debug("checkpoint discarded: %s", path)
     except Exception as e:
         logger.warning("checkpoint discard failed: %s: %s", type(e).__name__, e)

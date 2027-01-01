@@ -1,9 +1,9 @@
 """Application-owned, process-wide LLM request gate + run budget charging.
 
-The gate is a semaphore owned by a runtime object and keyed by the running event
-loop, never a module-global semaphore bound to whichever loop happened to use it
-first. Every LLM call path wraps the ``chat.completions.create`` boundary so one
-logical call holds one permit through SDK retries and secondary fallback.
+One thread-safe gate is shared by every runtime in the process and is safe to
+use from different asyncio loops. Every LLM call path wraps the
+``chat.completions.create`` boundary so one logical call holds one permit
+through SDK retries and secondary fallback.
 """
 
 from __future__ import annotations

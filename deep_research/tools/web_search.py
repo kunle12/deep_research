@@ -518,7 +518,6 @@ async def register(reg: ToolRegistry, config: AgentTopConfig) -> None:
                 if citations:
                     return citations, None, unsupported
                 executed_empty = True
-                last_error = f"{backend} returned 0 usable results"
                 continue
             except Exception as e:
                 last_error = f"{type(e).__name__}: {e}"

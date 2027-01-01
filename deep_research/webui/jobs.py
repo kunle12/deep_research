@@ -410,6 +410,8 @@ class ResearchJobManager:
                     pass
             elif f.parent != self._checkpoint_dir and _USER_ID_RE.fullmatch(f.parent.name):
                 user_id = f.parent.name
+            saved_engine = raw.get("engine")
+            saved_profile = raw.get("profile") or state.get("profile")
             job = ResearchJob(
                 job_id=uuid.uuid4().hex[:16],
                 query=query,
@@ -417,6 +419,12 @@ class ResearchJobManager:
                 run_id=run_id,
                 user_id=user_id,
                 started_at=f.stat().st_mtime,
+                engine=saved_engine if saved_engine in {"legacy", "verified"} else None,
+                profile=(
+                    saved_profile
+                    if saved_profile in {"auto", "general", "academic", "applied", "mixed"}
+                    else None
+                ),
             )
             self._jobs[job.job_id] = job
             restored.append(job)

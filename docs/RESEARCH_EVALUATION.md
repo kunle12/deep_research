@@ -34,23 +34,32 @@ Live smoke/evaluation (network and an LLM endpoint required):
 
 Live mode runs `run_research(..., persist=False, profile=<task profile>,
 engine="verified")` against temporary library, checkpoint, page-cache, and
-source-store directories. It records the result or an explicit run error.
+source-store directories. It records the result or an explicit run error; a
+recorded live exception is scored as `failed`, never silently `not_evaluated`.
 
 ## Metrics and interpretation
 
 - **citation_validity**: every report citation must resolve to a captured
-  `SourceRecord` by source ID or canonical URL. A URL merely present in prose is
-  not provenance. Missing provenance is `not_evaluated`, not a pass.
+  available `SourceRecord` by source ID or canonical URL. Blocked/failed records
+  and a URL merely present in prose are not provenance. Missing provenance is
+  `not_evaluated`, not a pass.
 - **facet_coverage**: deterministic keyword proxy against labeled facets. This
   is a coarse regression signal; semantic coverage still needs a calibrated
   judge. A missing result is `not_evaluated`.
 - **unsupported_claim_rate**: unsupported / evaluated claims from the
   verification records. Legacy reports (`verification_status="not_applied"`) are
   `not_evaluated`. Threshold 10% is provisional.
-- **source_diversity**: distinct registrable domains among captured sources.
+- **source_diversity**: distinct registrable domains among available captured sources.
 - **answer_usefulness**: `not_evaluated` until a calibrated LLM/human rubric
   judge is supplied; the offline harness does not pretend to measure it.
 - **latency_s / token_cost**: from the run manifest's usage counters.
+
+Task status is `failed` if any metric failed, `not_evaluated` if every metric is
+not evaluated, `partial` when evaluated metrics passed but some dimensions were
+not evaluated, and `passed` only when every dimension passed. `partial` is
+counted separately in `summary.status_counts`; it is not a failure. Because
+`answer_usefulness` is deliberately not measured offline, a successful
+deterministic score is normally `partial`.
 
 Precision (supported cited claims), coverage, abstention, and cost are reported
 separately. A conservative report that removes unsupported claims can be an

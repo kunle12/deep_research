@@ -108,6 +108,27 @@ def fallback_brief(query: str, profile: str) -> ResearchBrief:
     )
 
 
+def normalize_brief_facets(brief: ResearchBrief, max_facets: int) -> int:
+    """Deduplicate required facets and cap them to the plan-work cap.
+
+    Returns the number of entries removed so callers can surface the loss
+    instead of silently narrowing the research brief.
+    """
+    original_count = len(brief.must_cover_facets)
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for raw in brief.must_cover_facets:
+        text = str(raw).strip()
+        key = text.casefold()
+        if text and key not in seen:
+            seen.add(key)
+            cleaned.append(text)
+    if not cleaned:
+        cleaned = [brief.original_query.strip() or "research question"]
+    brief.must_cover_facets = cleaned[: max(1, max_facets)]
+    return original_count - len(brief.must_cover_facets)
+
+
 async def make_brief(
     query: str,
     profile: str,
@@ -165,11 +186,15 @@ async def run_recon(
     """Bounded read-only search reconnaissance; no PDF/full analysis."""
     max_queries = config.research.max_recon_queries
     max_fetches = config.research.max_recon_fetches
-    queries = [
-        _recon_query(query, facet)
-        for facet in (brief.must_cover_facets or [query])[:max_queries]
-    ]
-    if not queries:
+    queries = (
+        [
+            _recon_query(query, facet)
+            for facet in (brief.must_cover_facets or [query])[:max_queries]
+        ]
+        if max_queries > 0
+        else []
+    )
+    if not queries and max_queries > 0:
         queries = [query]
     notes: list[str] = []
     candidates: list[str] = []
@@ -309,10 +334,15 @@ def fallback_plan(
     *,
     breadth: int,
     reason: str,
+    max_facets: int | None = None,
 ) -> ResearchPlan:
     facets: list[ResearchFacet] = []
     subs: list[SubQuestion] = []
-    source_facets = brief.must_cover_facets or [query]
+    source_facets = list(dict.fromkeys(str(x).strip() for x in brief.must_cover_facets if str(x).strip()))
+    if not source_facets:
+        source_facets = [query]
+    if max_facets is not None:
+        source_facets = source_facets[: max(1, max_facets)]
     for i, text in enumerate(source_facets):
         fid = f"f{i + 1}"
         facets.append(
@@ -541,7 +571,14 @@ async def make_plan(
         )
         if errors:
             reason = "planner rejected: " + "; ".join(errors[:6])
-            fb = fallback_plan(query, brief, profile, breadth=breadth, reason=reason)
+            fb = fallback_plan(
+                query,
+                brief,
+                profile,
+                breadth=breadth,
+                reason=reason,
+                max_facets=config.research.max_subquestions,
+            )
             fb_errors = validate_plan(
                 fb,
                 brief,
@@ -556,7 +593,14 @@ async def make_plan(
     except Exception as exc:
         reason = f"planner failed: {type(exc).__name__}: {exc}"
         logger.warning("%s", reason)
-        fb = fallback_plan(query, brief, profile, breadth=breadth, reason=reason)
+        fb = fallback_plan(
+            query,
+            brief,
+            profile,
+            breadth=breadth,
+            reason=reason,
+            max_facets=config.research.max_subquestions,
+        )
         fb_errors = validate_plan(
             fb,
             brief,
@@ -577,7 +621,17 @@ def apply_plan_patch(
     max_plan_versions: int,
 ) -> tuple[bool, str]:
     """Apply a bounded, versioned plan change; reject overflow/duplicates."""
-    plan = state.plan
+    # Work on a copy and validate it before committing.  Critic patches can
+    # otherwise introduce dangling facet references, dependency cycles, or a
+    # facet with no work item, which previously bypassed the planner rules.
+    plan = state.plan.model_copy(deep=True)
+    brief = plan.brief or ResearchBrief(original_query=state.query)
+    validation_args = {
+        "max_llm_calls": max(1, plan.budget_allocated_llm),
+        "max_tool_calls": max(1, plan.budget_allocated_tool),
+        "max_subquestions": max_subquestions,
+    }
+    prior_errors = set(validate_plan(plan, brief, **validation_args))
     if plan.version >= max_plan_versions:
         return False, f"plan version cap reached ({max_plan_versions})"
     changed = False
@@ -641,6 +695,13 @@ def apply_plan_patch(
         return True, "coverage declared complete"
     if not changed:
         return False, "patch contained no valid new work"
+    errors = [
+        error
+        for error in validate_plan(plan, brief, **validation_args)
+        if error not in prior_errors
+    ]
+    if errors:
+        return False, "invalid replan: " + "; ".join(errors[:4])
     plan.version += 1
     state.plan_versions = plan.version
     plan.change_log.append(
@@ -653,6 +714,7 @@ def apply_plan_patch(
             "counter_evidence": list(patch.request_counter_evidence[:4]),
         }
     )
+    state.plan = plan
     return True, "" if not dropped else f"bounded by sub-question cap; dropped {dropped}"
 
 
@@ -663,6 +725,7 @@ __all__ = [
     "fallback_plan",
     "make_brief",
     "make_plan",
+    "normalize_brief_facets",
     "resolve_profile",
     "run_recon",
     "validate_plan",

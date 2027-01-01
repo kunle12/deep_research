@@ -65,7 +65,11 @@ def score_result(task: dict, result: dict | None) -> dict[str, Any]:
 
     markdown = str(result.get("markdown") or "")
     citations = [c for c in (result.get("citations") or []) if isinstance(c, dict)]
-    sources = _sources(result)
+    sources = [
+        source
+        for source in _sources(result)
+        if str(source.get("access_status") or "available") == "available"
+    ]
 
     # Citation validity: every citation must resolve to a captured source by ID
     # or by canonical URL. A URL string appearing in prose is not provenance.
@@ -189,7 +193,12 @@ def score_result(task: dict, result: dict | None) -> dict[str, Any]:
 
 
 def summarize_scores(task_scores: list[dict]) -> dict[str, Any]:
-    counts: dict[str, int] = {"passed": 0, "failed": 0, "not_evaluated": 0}
+    counts: dict[str, int] = {
+        "passed": 0,
+        "failed": 0,
+        "partial": 0,
+        "not_evaluated": 0,
+    }
     for row in task_scores:
         status = row.get("status", "not_evaluated")
         counts[status if status in counts else "failed"] += 1

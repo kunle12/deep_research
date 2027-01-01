@@ -6,7 +6,7 @@ import asyncio
 import ipaddress
 import socket
 from collections.abc import Callable, Iterable
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from httpcore import AnyIOBackend, AsyncNetworkBackend, ConnectError
@@ -16,6 +16,34 @@ _ALLOWED_PORTS = {None, 80, 443}
 
 class URLPolicyError(ValueError):
     """A model-controlled URL was rejected by the shared policy."""
+
+
+async def policy_request(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    max_redirects: int = 5,
+) -> httpx.Response:
+    """Issue one HTTP request, re-validating every redirect destination.
+
+    The shared helper keeps GET, HEAD, and PDF downloads on the same policy:
+    automatic httpx redirects would skip validation of intermediate hops.
+    """
+    current = url
+    for hop in range(max_redirects + 1):
+        await validate_public_url(current)
+        response = await client.request(method, current, headers=headers)
+        if not response.is_redirect:
+            return response
+        if hop >= max_redirects:
+            raise URLPolicyError("too many redirects")
+        location = response.headers.get("location")
+        if not location:
+            raise URLPolicyError("redirect response has no Location header")
+        current = urljoin(current, location)
+    raise URLPolicyError("too many redirects")
 
 
 def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -170,9 +198,20 @@ def make_policy_transport(**kwargs) -> httpx.AsyncHTTPTransport:
     """Create an httpx transport whose TCP connects use PinnedDNSBackend."""
     transport = httpx.AsyncHTTPTransport(**kwargs)
     pool = getattr(transport, "_pool", None)
-    if pool is not None:
-        pool._network_backend = PinnedDNSBackend()
+    if pool is None or not hasattr(pool, "_network_backend"):
+        raise RuntimeError(
+            "httpx transport internals changed; refusing a transport without DNS pinning"
+        )
+    pool._network_backend = PinnedDNSBackend()
+    if not isinstance(pool._network_backend, PinnedDNSBackend):
+        raise RuntimeError("failed to install the pinned DNS network backend")
     return transport
 
 
-__all__ = ["PinnedDNSBackend", "URLPolicyError", "make_policy_transport", "validate_public_url"]
+__all__ = [
+    "PinnedDNSBackend",
+    "URLPolicyError",
+    "make_policy_transport",
+    "policy_request",
+    "validate_public_url",
+]

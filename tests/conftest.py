@@ -64,7 +64,12 @@ def hermetic_test_baseline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         # Policy validation resolves test hostnames to a public documentation
         # address. Actual non-loopback connects remain blocked above, so respx
         # tests can exercise URL policy without gaining network access.
-        family = args[2] if len(args) >= 3 else socket.AF_INET
+        if "family" in kwargs:
+            family = kwargs["family"]
+        elif len(args) >= 2:
+            family = args[1]
+        else:
+            family = socket.AF_UNSPEC
         if family == socket.AF_INET6:
             return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:4860:4860::8888", 443, 0, 0))]
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]

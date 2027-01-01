@@ -42,6 +42,7 @@ from deep_research.research.planning import (
     fallback_plan,
     make_brief,
     make_plan,
+    normalize_brief_facets,
     resolve_profile,
     run_recon,
     validate_plan,
@@ -53,6 +54,7 @@ from deep_research.research.runtime import (
     run_budget_from_config,
 )
 from deep_research.state import (
+    BlockedSource,
     ClassifiedQuery,
     PlanPatch,
     Report,
@@ -81,6 +83,50 @@ def _save_verified(state: ResearchState, run_id: str, config: AgentTopConfig, re
         )
 
 
+def _drop_retracted_citations(state: ResearchState) -> None:
+    """Remove retracted scholarly records from writer/evidence input.
+
+    A retracted paper must not silently count as normal supporting evidence.
+    It stays visible as an explicitly excluded source.  Corrected papers are
+    retained with their status flag.
+    """
+    removed = [
+        citation
+        for citation in state.citations.values()
+        if (citation.retraction_status or "").strip().lower() == "retracted"
+    ]
+    if not removed:
+        return
+    urls = {citation.url for citation in removed}
+    source_ids = {citation.source_id for citation in removed if citation.source_id}
+    for key in list(state.citations):
+        if state.citations[key].url in urls:
+            state.citations.pop(key, None)
+    for sq_id, citations in list(state.sections.items()):
+        state.sections[sq_id] = [c for c in citations if c.url not in urls]
+    for record in state.source_records.values():
+        if (
+            record.source_id in source_ids
+            or record.final_url in urls
+            or record.requested_url in urls
+        ):
+            record.access_status = "unsupported"
+    state.evidence = [
+        item
+        for item in state.evidence
+        if item.source_id not in source_ids and item.source_url not in urls
+    ]
+    known = {source.url for source in state.blocked_sources}
+    for citation in removed:
+        if citation.url not in known:
+            state.blocked_sources.append(
+                BlockedSource(
+                    url=citation.url,
+                    reason="retracted scholarly record excluded from evidence",
+                )
+            )
+
+
 async def _extract_new_evidence(
     state: ResearchState,
     store: SourceStore,
@@ -88,28 +134,77 @@ async def _extract_new_evidence(
     router: LLMRouter,
     tracker: RunBudgetTracker,
     config: AgentTopConfig,
+    *,
+    drain: bool = False,
 ) -> list[str]:
-    ids: list[str] = []
-    for c in state.citations.values():
-        sid = c.source_id or ""
-        if sid and sid not in state.extracted_source_ids and sid not in ids:
-            ids.append(sid)
-    ids = ids[: config.research.evidence_max_sources_per_round]
-    if not ids or tracker.exhausted:
-        return []
-    ev_llm = router.resolve(LLMRole.ANALYSIS)
-    errors, _ = await extract_round_evidence(
-        state,
-        store,
-        records,
-        ids,
-        ev_llm.client,
-        ev_llm.model,
-        max_context_tokens=ev_llm.max_context_tokens,
-    )
-    if errors:
-        state.evidence_errors.extend(errors)
-    return errors
+    """Extract evidence from cited snapshots.
+
+    ``drain=True`` is used after the research loop: keep taking bounded batches
+    while there are unprocessed cited sources and the budget permits.  A source
+    that made no progress (for example a transient verifier failure) is skipped
+    for the remainder of this drain rather than starving later sources.
+    """
+    _drop_retracted_citations(state)
+    all_errors: list[str] = []
+    blocked: set[str] = set()
+    while not tracker.exhausted:
+        ids: list[str] = []
+        for c in state.citations.values():
+            sid = c.source_id or ""
+            if (
+                sid
+                and sid not in state.extracted_source_ids
+                and sid not in ids
+                and sid not in blocked
+            ):
+                ids.append(sid)
+        ids = ids[: config.research.evidence_max_sources_per_round]
+        if not ids:
+            break
+        before = {
+            sid: (sid in state.extracted_source_ids, state.extracted_source_offsets.get(sid, 0))
+            for sid in ids
+        }
+        source_facets: dict[str, list[str]] = {}
+        for sq in state.plan.sub_questions:
+            if not sq.facet_id:
+                continue
+            for citation in state.sections.get(sq.id, []):
+                sid = citation.source_id or ""
+                if sid in ids:
+                    values = source_facets.setdefault(sid, [])
+                    if sq.facet_id not in values:
+                        values.append(sq.facet_id)
+        ev_llm = router.resolve(LLMRole.ANALYSIS)
+        included_sids: list[str] = []
+        errors, _ = await extract_round_evidence(
+            state,
+            store,
+            records,
+            ids,
+            ev_llm.client,
+            ev_llm.model,
+            max_context_tokens=ev_llm.max_context_tokens,
+            source_facets=source_facets,
+            included_sids=included_sids,
+        )
+        if errors:
+            state.evidence_errors.extend(errors)
+            all_errors.extend(errors)
+        if not drain:
+            break
+        progressed = False
+        for sid in ids:
+            if sid not in included_sids:
+                continue
+            now = (sid in state.extracted_source_ids, state.extracted_source_offsets.get(sid, 0))
+            if now == before[sid]:
+                blocked.add(sid)
+            else:
+                progressed = True
+        if not progressed:
+            break
+    return all_errors
 
 
 def _source_records(tools: object) -> dict:
@@ -122,7 +217,16 @@ def _source_records(tools: object) -> dict:
 
 def _rebuild_coverage(state: ResearchState, min_sources: int) -> None:
     """Recompute facet coverage without losing recorded replan/iteration gaps."""
-    old_gaps = list(state.coverage.open_gaps) if state.coverage is not None else []
+    old = state.coverage
+    old_gaps: list[str] = []
+    if old is not None:
+        # Per-facet gap text is derived from the previous round's statuses.
+        # Recomputing it from the current claims is the whole point of this
+        # function; copying it forward would leave "no verified supporting
+        # claim" attached to a facet that later became covered.  Keep only
+        # external notes (critic/replan/iteration-cap/evidence errors).
+        generated = {gap for fc in old.facets for gap in fc.gaps}
+        old_gaps = [gap for gap in old.open_gaps if gap not in generated]
     rebuilt = build_coverage(state, min_independent_sources=min_sources)
     for gap in old_gaps:
         if gap not in rebuilt.open_gaps:
@@ -197,6 +301,14 @@ async def verified_research(
                 state = candidate
                 if not state.profile:
                     state.profile = profile
+                # Each invocation owns a fresh RunBudgetTracker.  A previous
+                # invocation's exhaustion flag must not make this fresh budget
+                # look spent (or keep a successfully finished checkpoint).
+                if state.budget_exhausted:
+                    logger.info("resume starts a fresh budget; clearing prior exhaustion flag")
+                state.budget_exhausted = False
+                if state.coverage is not None:
+                    state.coverage.budget_exhausted = False
                 reporter.phase("verified.resume", f"resuming at round {state.next_iteration}")
                 logger.info("resuming verified research at next_iteration=%d", state.next_iteration)
             else:
@@ -221,6 +333,14 @@ async def verified_research(
             state.profile = profile
             if brief_err:
                 state.evidence_errors.append(brief_err)
+            dropped_facets = normalize_brief_facets(
+                state.brief, config.research.max_subquestions
+            )
+            if dropped_facets:
+                state.evidence_errors.append(
+                    f"research brief required facets deduplicated/capped by {dropped_facets}"
+                )
+            brief = state.brief
             recon = None
             if config.research.recon_enabled:
                 reporter.phase("verified.recon", "bounded reconnaissance")
@@ -252,6 +372,7 @@ async def verified_research(
                 profile,
                 breadth=config.agent.max_subquestions,
                 reason="research.planning_enabled=false",
+                max_facets=config.research.max_subquestions,
             )
             fb_errors = validate_plan(
                 plan,
@@ -457,6 +578,18 @@ async def verified_research(
                 _save_verified(state, run_id, config, source_records)
                 break
 
+        if not has_patch_work and coverage_complete:
+            # All facets are covered but the critic still says the report is
+            # insufficient and supplied no actionable change.  Falling through
+            # would leave next_iteration stale and re-enter the critic with no
+            # new work; record the disagreement and finish deterministically.
+            state.coverage.open_gaps.append(
+                "critic reported the report insufficient but proposed no valid work"
+            )
+            state.next_iteration = iteration + 1
+            _save_verified(state, run_id, config, source_records)
+            break
+
         if has_patch_work:
             accepted, note = apply_plan_patch(
                 state,
@@ -474,9 +607,11 @@ async def verified_research(
             state.next_iteration = iteration + 1
             _save_verified(state, run_id, config, source_records)
 
-    # Ensure evidence for any selected sources that survived a crash/resume
-    # before the critic (checkpoint holds metadata, snapshots remain durable).
-    await _extract_new_evidence(state, store, source_records, router, tracker, config)
+    # Ensure evidence for any selected sources that survived a crash/resume or
+    # were beyond a round's per-call cap.  This final drain is still bounded by
+    # the reserved writer/verification budget and skips sources that fail to
+    # make progress.
+    await _extract_new_evidence(state, store, source_records, router, tracker, config, drain=True)
     state.budget_exhausted = state.budget_exhausted or tracker.exhausted
     _rebuild_coverage(state, min_sources)
     if state.evidence_errors:
@@ -551,16 +686,22 @@ async def verified_research(
 
     # A verified report's bibliography only contains sources the final report
     # references and that resolve to captured run snapshots.
+    available_ids = {
+        record.source_id
+        for record in state.source_records.values()
+        if record.access_status == "available"
+    }
     allowed_urls = {
         normalize_url(url)
         for rec in state.source_records.values()
+        if rec.access_status == "available"
         for url in (rec.final_url, rec.requested_url)
         if url
     }
     cited = [
         c
         for c in filter_citations_to_referenced(final_md, list(state.citations.values()))
-        if (c.source_id and c.source_id in state.source_records)
+        if (c.source_id and c.source_id in available_ids)
         or normalize_url(c.url) in allowed_urls
     ]
     all_citations = sorted(cited, key=lambda c: c.confidence_score, reverse=True)

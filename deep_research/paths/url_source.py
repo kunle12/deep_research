@@ -47,6 +47,7 @@ from deep_research.tools.url_classifier import (
 from deep_research.tools.url_policy import (
     URLPolicyError,
     make_policy_transport,
+    policy_request,
     validate_public_url,
 )
 
@@ -343,22 +344,7 @@ async def _download_archived_pdf(
 
 async def _public_redirect_get(client: httpx.AsyncClient, url: str) -> httpx.Response:
     """GET with manual redirects; every hop must satisfy the shared policy."""
-    from urllib.parse import urljoin
-
-    current = url
-    for hop in range(6):
-        await validate_public_url(current)
-        resp = await client.get(current)
-        if resp.is_redirect:
-            if hop >= 5:
-                raise URLPolicyError("too many redirects")
-            location = resp.headers.get("location")
-            if not location:
-                raise URLPolicyError("redirect has no Location")
-            current = urljoin(current, location)
-            continue
-        return resp
-    raise URLPolicyError("too many redirects")
+    return await policy_request(client, "GET", url)
 
 
 async def _fetch_html_source(

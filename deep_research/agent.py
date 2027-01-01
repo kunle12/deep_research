@@ -89,13 +89,6 @@ async def run_research(
         prompt_dir=prompt_dir(),
     )
     tracker = RunBudgetTracker(run_budget_from_config(config)) if selected_engine == "verified" else None
-    context_tokens = set_research_context(
-        owner=effective_owner,
-        engine=selected_engine,
-        profile=profile or "",
-        manifest=manifest_builder,
-        budget=tracker,
-    )
 
     # LibraryWriter setup (optional, based on config). `persist=False` is a hard
     # opt-out: no backend is opened and no placeholder report row is created.
@@ -146,6 +139,15 @@ async def run_research(
                 classifier_rationale="--url-source override with non-URL query.",
             )
 
+    # Context is installed only after validation/early returns, so the finally
+    # below always owns its reset token in the task that created it.
+    context_tokens = set_research_context(
+        owner=effective_owner,
+        engine=selected_engine,
+        profile=profile or "",
+        manifest=manifest_builder,
+        budget=tracker,
+    )
     try:
         # Create the `reports` row up-front so run-scoped rows (analyses,
         # citation_edges, tags, glossary) that reference `reports(run_id)`
@@ -185,7 +187,6 @@ async def run_research(
                     report.profile, _ = resolve_profile(
                         report.path, profile or None, config, report.classifier_rationale
                     )
-                manifest_builder.set_models(getattr(router, "models_used", {}))
                 manifest_builder.set_engine(report.engine or "legacy")
             except Exception as exc:
                 logger.warning("manifest preparation failed: %s", type(exc).__name__)
@@ -268,6 +269,7 @@ async def run_research(
                     )
 
             try:
+                manifest_builder.set_models(getattr(router, "models_used", {}))
                 report.manifest = manifest_builder.finish(
                     status="done",
                     usage=await tracker.snapshot() if tracker is not None else None,

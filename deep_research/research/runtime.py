@@ -362,9 +362,11 @@ class RunManifestBuilder:
         if profile:
             self._manifest.profile = profile
         self._manifest.status = status
-        if usage is not None:
-            usage.elapsed_s = usage.elapsed_s or round(time.monotonic() - self.started_monotonic, 3)
-            self._manifest.usage = usage
+        elapsed = round(time.monotonic() - self.started_monotonic, 3)
+        if usage is None:
+            usage = self._manifest.usage
+        usage.elapsed_s = usage.elapsed_s or elapsed
+        self._manifest.usage = usage
         self._manifest.source_count = source_count
         self._manifest.finished_at = datetime.now(UTC)
         if error:

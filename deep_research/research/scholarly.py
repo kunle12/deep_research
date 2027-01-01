@@ -89,7 +89,13 @@ def merge_work(primary: ScholarlyWork, other: ScholarlyWork) -> ScholarlyWork:
         "retraction_status": primary.retraction_status or other.retraction_status,
         "providers": providers,
     }
-    return primary.model_copy(update=update)
+    merged = primary.model_copy(update=update)
+    # Keep the public canonical ID on the same DOI/arXiv-first key used for
+    # merging.  Otherwise a merged OpenAlex record retains ``openalex:W...``
+    # even though its DOI is known, and source-independence checks cannot see
+    # that a DOI/Crossref copy is the same work.
+    merged.canonical_id = canonical_key(merged)
+    return merged
 
 
 def _strip_jats(text: str) -> str:
@@ -452,14 +458,23 @@ class ScholarlyService:
         venue: str | None = None,
     ) -> tuple[list[ScholarlyWork], bool, list[str], list[str], int]:
         key = json.dumps([query, limit, offset, from_year, to_year, sort, venue], sort_keys=True)
+        limit = max(1, limit)
+        offset = max(0, offset)
 
         async def _run():
+            # Fetch a growing prefix from every provider, then interleave before
+            # dedupe.  Limiting only after provider-ordered concatenation would
+            # let the first provider fill the page forever and discard every
+            # unique result from the second; advancing by the provider cursor
+            # would also skip merged duplicates.  A stable interleaved prefix
+            # lets an integer offset address the merged stream without gaps.
+            window = offset + limit
             results = await asyncio.gather(
                 *[
                     p.search(
                         query,
-                        limit=limit,
-                        offset=offset,
+                        limit=window,
+                        offset=0,
                         from_year=from_year,
                         to_year=to_year,
                         sort=sort,
@@ -469,24 +484,35 @@ class ScholarlyService:
                 ],
                 return_exceptions=True,
             )
-            works: list[ScholarlyWork] = []
+            provider_lists: list[list[ScholarlyWork]] = []
             has_more = False
             unsupported: list[str] = []
             used: list[str] = []
-            next_offset = offset
             for provider, result in zip(self.providers, results, strict=True):
                 if isinstance(result, Exception):
                     logger.debug("scholarly provider %s failed: %s", provider.name, result)
                     continue
-                pworks, pm, pu, pnext = result
-                works.extend(pworks)
+                pworks, pm, pu, _pnext = result
+                provider_lists.append(pworks)
                 has_more = has_more or pm
                 unsupported.extend(pu)
                 used.append(provider.name)
-                next_offset = max(next_offset, pnext)
+            interleaved: list[ScholarlyWork] = []
+            for index in range(max((len(items) for items in provider_lists), default=0)):
+                for items in provider_lists:
+                    if index < len(items):
+                        interleaved.append(items[index])
+            merged = self._merge(interleaved)
+            page = merged[offset : offset + limit]
+            next_offset = offset + len(page)
+            if not page and has_more:
+                # A provider may have returned fewer rows than requested while
+                # still reporting more matches. Advance to the requested window
+                # so a caller cannot spin forever on the same empty page.
+                next_offset = max(next_offset, window)
             return (
-                self._merge(works)[:limit],
-                has_more,
+                page,
+                has_more or len(merged) > offset + len(page),
                 list(dict.fromkeys(unsupported)),
                 used,
                 next_offset,

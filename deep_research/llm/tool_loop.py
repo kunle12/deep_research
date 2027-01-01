@@ -295,30 +295,6 @@ class ToolRegistry:
                 # so they propagate up and are not swallowed.
                 raise
 
-        async def _guarded() -> ToolResult:
-            # Inner timeout protects a single tool call from infinite hangs.
-            # We use asyncio.wait_for instead of asyncio.timeout because
-            # wait_for actually cancels the inner task when the deadline
-            # passes, preventing orphaned tool calls from consuming
-            # resources indefinitely.
-            if self._tool_timeout_s == float("inf"):
-                return await _run()
-            try:
-                return await asyncio.wait_for(
-                    _run(),
-                    timeout=self._tool_timeout_s,
-                )
-            except TimeoutError:
-                logger.warning(
-                    "tool %s exceeded per-call timeout %.1fs",
-                    name,
-                    self._tool_timeout_s,
-                )
-                return ToolResult(
-                    content="",
-                    error=f"tool {name} timed out after {self._tool_timeout_s:.1f}s",
-                )
-
         async def _with_slot() -> ToolResult:
             if acquire_semaphore and self._semaphore is not None:
                 async with self._semaphore:

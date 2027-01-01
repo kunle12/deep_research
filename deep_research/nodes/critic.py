@@ -92,7 +92,9 @@ async def review(
                         '"gaps": [{"id": "gap1", "question": "...", '
                         '"tool_hint": "general-web", "rationale": "..."}], '
                         '"plan_patch": {"reason": str, "add_facets": [...], '
-                        '"add_questions": [...], "request_counter_evidence": [...], '
+                        '"revise_facets": [...], "add_questions": [...], '
+                        '"lane_changes": {"facet_id": "lane"}, '
+                        '"request_counter_evidence": [...], '
                         '"declare_complete": bool}, '
                         '"papers_to_analyze": [{"arxiv_id": "2401.12345", '
                         '"rationale": "...", "reason": "abstract_relevance", '
@@ -183,20 +185,27 @@ async def review(
 def _parse_plan_patch(raw: Any) -> PlanPatch | None:
     if not isinstance(raw, dict):
         return None
-    facets: list[ResearchFacet] = []
-    for i, f in enumerate(raw.get("add_facets") or []):
-        if not isinstance(f, dict):
-            continue
-        facets.append(
-            ResearchFacet(
-                id=str(f.get("id") or f"critic_f{i + 1}")[:40],
-                question=str(f.get("question") or "")[:400],
-                priority=max(0.0, min(1.0, coerce_float(f.get("priority"), 0.5))),
-                lane=str(f.get("lane") or "context")[:60],
-                acceptance_criteria=[str(x)[:250] for x in (f.get("acceptance_criteria") or [])][:5],
-                expected_evidence=str(f.get("expected_evidence") or "")[:300],
+
+    def _facets(name: str, prefix: str) -> list[ResearchFacet]:
+        out: list[ResearchFacet] = []
+        for i, f in enumerate(raw.get(name) or []):
+            if not isinstance(f, dict):
+                continue
+            out.append(
+                ResearchFacet(
+                    id=str(f.get("id") or f"{prefix}{i + 1}")[:40],
+                    question=str(f.get("question") or "")[:400],
+                    priority=max(0.0, min(1.0, coerce_float(f.get("priority"), 0.5))),
+                    lane=str(f.get("lane") or "context")[:60],
+                    acceptance_criteria=[str(x)[:250] for x in (f.get("acceptance_criteria") or [])][:5],
+                    expected_evidence=str(f.get("expected_evidence") or "")[:300],
+                    dependencies=[str(x)[:40] for x in (f.get("dependencies") or [])][:8],
+                )
             )
-        )
+        return out
+
+    facets = _facets("add_facets", "critic_f")
+    revised = _facets("revise_facets", "revise_f")
     questions: list[SubQuestion] = []
     for i, q in enumerate(raw.get("add_questions") or []):
         if not isinstance(q, dict):
@@ -223,6 +232,7 @@ def _parse_plan_patch(raw: Any) -> PlanPatch | None:
     return PlanPatch(
         reason=str(raw.get("reason") or "")[:500],
         add_facets=facets[:6],
+        revise_facets=revised[:8],
         add_questions=questions[:6],
         lane_changes=lane_changes,
         request_counter_evidence=[

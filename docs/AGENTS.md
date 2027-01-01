@@ -1211,23 +1211,38 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   snapshots every successful tool result under the run-scoped `SourceStore`
   (never the checkpoint). `research/evidence.py` extracts claims only from
   snapshots actually included in the prompt, validates exact/normalized quotes
-  in code (with offsets; asserted pages are checked when a page map exists), then
-  runs an independent semantic claim verifier. Quote existence alone never marks
-  a claim supported; unknown facet IDs are rejected; only semantically supported
-  spans are writer-visible and count toward coverage. Post-write verification
-  checks final sentences; the bounded repair deterministically removes the full
+  in code (with offsets), then runs an independent semantic claim verifier. The
+  prompt includes the facet catalogue; final coverage would otherwise be
+  impossible for multi-facet plans. Long snapshots are processed in offset-
+  tracked chunks, and a source is retired only after its final chunk and a
+  terminal semantic verdict; a transient verifier failure stays retryable.
+  A page/section label is checked only when a page map exists; without a map it
+  is advisory metadata and does not discard an otherwise valid quote. Quote
+  existence alone never marks a claim supported; unknown facet IDs are rejected;
+  only semantically supported spans with an explicit supporting stance are
+  writer-visible and count toward coverage. Post-write verification checks all
+  non-code lines (including short sentences, headings, and blockquotes; code
+  fences are skipped); the bounded repair deterministically removes the full
   failed sentence (never an LLM free-form rewrite that could add unverified
-  prose). Verifier/evidence failures are visible (`insufficient`/`partial`),
-  never treated as success.
+  prose). The claim cap is recorded as `insufficient`, and verifier/evidence
+  failures are visible (`insufficient`/`partial`), never treated as success.
 - **Citations are provenance, not prose:** never synthesize a `Citation` from a
   prose URL or model JSON. `sanitize_report_citations` removes unknown inline
-  URLs; verified bibliographies require captured source IDs/URLs.
+  URLs (including parenthesised bare URLs); verified bibliographies require
+  available captured source IDs/URLs, not blocked/failed records. Retracted
+  scholarly citations are removed from evidence/citations with a visible
+  `blocked_sources` reason. Citation dedupe keeps provenance (`source_id`,
+  canonical IDs, retraction flags) when confidence metadata changes.
 - **Planning is bounded:** `research/planning.py` derives a brief preserving the
   original query verbatim, runs search-only reconnaissance (no full PDFs), then
   validates a plan (required facets, budgets, dependency cycles, duplicates,
   disconfirming queries). Invalid plans fall back with a recorded reason.
   Critic changes are versioned `PlanPatch`es capped by plan/sub-question limits;
-  final-round gaps/pending refinements are marked incomplete, not dropped.
+  a candidate patch is validated before committing (a rejected patch does not
+  mutate the plan) and must give every added facet a work item; final-round
+  gaps/pending refinements are marked incomplete, not dropped. Brief facets are
+  deduplicated and capped to `research.max_subquestions`, so a fallback plan
+  cannot exceed the work cap.
 - **Budgets and concurrency:** `RunBudgetTracker` charges LLM/tool calls
   atomically, reserves writer/verification calls and estimated token admission
   up front, reconciles actual usage, and counts queue wait against the run
@@ -1240,6 +1255,8 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   Verified delegated
   researchers are bounded by `research.max_parallel_subagents`; stage semaphores
   remain lower caps. The process limit does not cover multiple worker processes.
+  A resumed verified invocation creates a fresh tracker and clears the persisted
+  `budget_exhausted` flag; budget usage is per invocation, not cumulative.
 - **Retrieval safety:** all model-controlled fetch/HEAD/direct-PDF/browser
   navigation uses `tools/url_policy.py` (http/https, no credentials, public DNS
   addresses only, manual redirect revalidation, and connection-time IP pinning
@@ -1258,10 +1275,13 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   shared through `ProviderQuota`. PDF extraction empties are not cached; PDF
   downloads validate header/trailer and write atomically; arXiv cache keys keep
   explicit versions separate from the latest slot; `fetch_page fresh=true`
-  bypasses stale cache.
+  bypasses stale cache. HEAD probing follows and revalidates redirects through
+  the same shared `policy_request` helper as GET/direct-PDF fetches.
 - **Scholarly layer:** `research/scholarly.py` merges OpenAlex + Crossref by
   DOI→arXiv→OpenAlex/S2→URL without losing richer metadata; supports aligned
-  pagination with actual `next_offset` accounting,
+  pagination by building a fair interleaved prefix from every provider before
+  dedupe/limit (so a full first-provider page cannot starve Crossref, and a
+  dedupe never skips merged results),
   date windows, explicit unsupported filters, references, forward citations
   (OpenAlex), retraction/correction flags. Academic graph edges carry
   `edge_provenance`/`edge_confidence`; unresolved/failed nodes are excluded from
@@ -1270,11 +1290,15 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   sizes/limitations/funding/conflicts/page evidence.
 - **Evaluation:** `scripts/eval_research.py` scores the 32-task golden set
   (`tests/eval/golden_tasks.json`); absent results/legacy verification are
-  `not_evaluated`, never zero. `scripts/check_quality.sh` runs full coverage
+  `not_evaluated`, never zero. Overall `partial` is its own summary bucket (not
+  failed), live run exceptions are recorded as failed rather than lost, and
+  blocked/failed source records cannot satisfy citation validity.
+  `scripts/check_quality.sh` runs full coverage
   (>=80%), ruff, and scoped mypy; CI uses `.github/workflows/quality.yml`.
   Hermetic tests block external sockets/DNS and use tmp checkpoints.
 - **Resume/ownership:** checkpoints persist `engine` and resolved `profile`
-  metadata; resume rejects cross-engine/profile mixing. In multi-user mode the
+  metadata; resume rejects cross-engine/profile mixing, and restored web jobs
+  reuse those saved choices. In multi-user mode the
   per-user root basename (`<user_id>`) namespaces checkpoint/source stores, and
   web jobs use owner directories plus the existing `<run_id>.user` sidecar;
   `SourceStore` validates owner as a safe path component.
