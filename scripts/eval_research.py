@@ -24,6 +24,15 @@ if str(ROOT) not in sys.path:
 
 from deep_research.config import AgentTopConfig  # noqa: E402
 from deep_research.research.evaluation import score_result, summarize_scores  # noqa: E402
+from deep_research.research.judge import (  # noqa: E402
+    JudgeEndpoint,
+    JudgeError,
+    aggregate_judgments,
+    evidence_source_ids,
+    judge_endpoint_from_config,
+    judge_report,
+    load_source_texts,
+)
 
 _BUDGET_FIELDS = ("max_llm_calls", "max_tool_calls", "max_tokens", "wall_clock_s")
 _ROUTES = ("deep", "academic")
@@ -88,6 +97,7 @@ async def run_live(
     recon: bool | None = None,
     budget_overrides: dict[str, Any] | None = None,
     arm: str = "",
+    judge_endpoint: JudgeEndpoint | None = None,
 ) -> list[dict]:
     from deep_research import run_research
 
@@ -117,21 +127,39 @@ async def run_live(
                     engine=engine,
                     path_override=route,
                 )
-                results.append(
-                    {
-                        "task_id": task["id"],
-                        "arm": arm,
-                        "result": report.model_dump(mode="json"),
-                    }
-                )
+                report_dict = report.model_dump(mode="json")
+                row: dict[str, Any] = {
+                    "task_id": task["id"],
+                    "arm": arm,
+                    "result": report_dict,
+                }
+                if judge_endpoint is not None:
+                    try:
+                        source_ids = evidence_source_ids(report_dict)
+                        run_id = str((report_dict.get("manifest") or {}).get("run_id") or "")
+                        source_texts = await load_source_texts(
+                            run_cfg.research.source_store_dir,
+                            run_id,
+                            source_ids,
+                        )
+                        row["judge"] = await judge_report(
+                            task,
+                            report_dict,
+                            source_texts,
+                            judge_endpoint,
+                        )
+                    except Exception as exc:
+                        row["judge"] = {"error": f"{type(exc).__name__}: {exc}"}
+                results.append(row)
             except Exception as exc:  # recorded failure, not silently skipped
-                results.append(
-                    {
-                        "task_id": task["id"],
-                        "arm": arm,
-                        "error": f"{type(exc).__name__}: {exc}",
-                    }
-                )
+                row = {
+                    "task_id": task["id"],
+                    "arm": arm,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+                if judge_endpoint is not None:
+                    row["judge"] = {"error": "run failed; no report to judge"}
+                results.append(row)
     return results
 
 
@@ -197,6 +225,23 @@ def main() -> int:
         default="",
         help="write raw --live rows as JSON (reusable with --results)",
     )
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="run the blinded independent judge on each --live report",
+    )
+    parser.add_argument(
+        "--judge-base-url",
+        default="",
+        help="override the judge endpoint base URL",
+    )
+    parser.add_argument(
+        "--judge-model",
+        default="",
+        help="override the judge model name",
+    )
+    parser.add_argument("--judge-timeout-s", type=float, default=None)
+    parser.add_argument("--judge-max-tokens", type=int, default=8000)
     args = parser.parse_args()
 
     tasks_doc = load_json(Path(args.tasks))
@@ -225,7 +270,23 @@ def main() -> int:
                     recorded[str(row["task_id"])] = row.get("result") or {"_error": row.get("error")}
         elif isinstance(raw, dict):
             recorded = {k: v for k, v in raw.items() if isinstance(v, dict)}
+    judge_endpoint: JudgeEndpoint | None = None
     if args.live:
+        if args.judge:
+            if args.judge_max_tokens <= 0:
+                parser.error("--judge-max-tokens must be positive")
+            if args.judge_timeout_s is not None and args.judge_timeout_s <= 0:
+                parser.error("--judge-timeout-s must be positive")
+            try:
+                judge_endpoint = judge_endpoint_from_config(
+                    AgentTopConfig.load_yaml(args.config),
+                    base_url=args.judge_base_url or None,
+                    model=args.judge_model or None,
+                    timeout_s=args.judge_timeout_s,
+                    max_tokens=args.judge_max_tokens,
+                )
+            except JudgeError as exc:
+                parser.error(str(exc))
         live_rows = asyncio.run(
             run_live(
                 tasks,
@@ -237,6 +298,7 @@ def main() -> int:
                 recon=args.recon,
                 budget_overrides=budget_overrides,
                 arm=args.arm,
+                judge_endpoint=judge_endpoint,
             )
         )
         if args.save_results:
@@ -247,6 +309,8 @@ def main() -> int:
                 encoding="utf-8",
             )
         recorded = recorded_from_live(live_rows)
+    elif args.judge:
+        parser.error("--judge requires --live")
 
     task_scores = []
     for task in tasks:
@@ -286,6 +350,29 @@ def main() -> int:
             "recon": args.recon,
             "budgets": budget_overrides,
         }
+        if judge_endpoint is not None:
+            judged_rows = [
+                row["judge"]
+                if isinstance(row.get("judge"), dict)
+                else {"error": "no judge result"}
+                for row in live_rows
+            ]
+            doc["judge_summary"] = aggregate_judgments(judged_rows)
+            doc["judge_spec"] = {
+                "model": judge_endpoint.model,
+                "base_url": judge_endpoint.base_url,
+                "timeout_s": judge_endpoint.timeout_s,
+                "max_tokens": judge_endpoint.max_tokens,
+            }
+            judge_by_task = {
+                str(row.get("task_id")): row.get("judge")
+                for row in live_rows
+                if isinstance(row.get("judge"), dict)
+            }
+            for task_score in task_scores:
+                judge_payload = judge_by_task.get(str(task_score.get("task_id")))
+                if judge_payload is not None:
+                    task_score["judge"] = judge_payload
     text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
     if args.output:
         out = Path(args.output)
