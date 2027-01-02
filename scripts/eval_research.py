@@ -256,7 +256,7 @@ def main() -> int:
         help="override the judge model name",
     )
     parser.add_argument("--judge-timeout-s", type=float, default=None)
-    parser.add_argument("--judge-max-tokens", type=int, default=1500)
+    parser.add_argument("--judge-max-tokens", type=int, default=1000)
     parser.add_argument(
         "--judge-reasoning-effort",
         default="none",

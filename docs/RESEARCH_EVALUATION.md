@@ -83,7 +83,7 @@ The compact structured judgment records:
 - `answer_usefulness.score`: 0–4 rubric score;
 - semantic facet status (`covered`=1, `partial`=0.5, `missing`=0) aligned to
   the task's required facets;
-- up to 12 load-bearing claims with `supported` / `unsupported` /
+- up to 8 load-bearing claims with `supported` / `unsupported` /
   `unverifiable` verdicts.
 
 `judge_summary` aggregates valid judgments and explicit judge errors:

@@ -26,9 +26,9 @@ class JudgeEndpoint:
     api_key: str
     model: str
     timeout_s: float = 180.0
-    max_tokens: int = 1500
-    max_report_chars: int = 8000
-    max_evidence_chars: int = 8000
+    max_tokens: int = 1000
+    max_report_chars: int = 7000
+    max_evidence_chars: int = 6000
     reasoning_effort: str = "none"
 
 
@@ -44,7 +44,7 @@ def judge_endpoint_from_config(
     base_url: str | None = None,
     model: str | None = None,
     timeout_s: float | None = None,
-    max_tokens: int = 1500,
+    max_tokens: int = 1000,
     reasoning_effort: str = "none",
 ) -> JudgeEndpoint:
     """Resolve an independent judge endpoint from config and explicit overrides."""
@@ -138,7 +138,7 @@ def _source_block(
     if url:
         parts.append(f"URL: {url}")
     if snippet:
-        parts.append(f"CITATION SNIPPET: {snippet[:300]}")
+        parts.append(f"CITATION SNIPPET: {snippet[:200]}")
     if excerpt:
         parts.append(f"SNAPSHOT EXCERPT: {excerpt}")
     if not excerpt and not snippet:
@@ -165,14 +165,13 @@ def build_judge_messages(
             "source_id": str(citation.get("source_id") or ""),
             "title": str(citation.get("title") or ""),
             "url": str(citation.get("url") or ""),
-            "snippet": str(citation.get("snippet") or "")[:400],
         }
         for citation in result.get("citations") or []
         if isinstance(citation, dict)
     ]
     chosen = evidence_source_ids(result)
     per_source = max(
-        500,
+        300,
         endpoint.max_evidence_chars // max(1, len(chosen)),
     )
     evidence_blocks = [
@@ -235,7 +234,7 @@ Evaluation rules:
    3 = useful with minor gaps; 2 = partial usefulness; 1 = poor; 0 = unusable.
 3. Facets: covered = the report substantively addresses the facet;
    partial = only part of the facet is addressed; missing = not addressed.
-4. Claims: list at most 12 of the most load-bearing factual claims made by the
+4. Claims: list at most 8 of the most load-bearing factual claims made by the
    report. Do not invent claims absent from the report. Include supporting
    claims only if needed to explain the answer. Judge each claim against the
    supplied evidence.
