@@ -1207,7 +1207,7 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
 - **Two axes, no silent mixing:** profiles (`general|academic|applied|mixed`,
   resolved from mode aliases or explicit overrides) are evidence/source policies;
   engines (`legacy|verified`) select implementation. `research.engine` defaults
-  to `legacy` until live canary gates are measured. Verified covers deep/academic;
+  to `legacy` until full live canary gates are measured and pass. Verified covers deep/academic;
   quick lookups never pay for recon. Every report carries `profile`, `engine`,
   and (for verified) `verification_status`.
 - **Evidence before prose:** `research/source_store.py::SourceTrackingRegistry`
@@ -1263,6 +1263,10 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   `llm/tokens.py` caches tiktoken lookups and falls back to a deterministic
   UTF-8 byte heuristic if the tiktoken BPE data cannot be downloaded, so token
   budgeting and hermetic tests do not require network access.
+  Only verified runs use `RunBudgetTracker`; legacy manifests currently report
+  zero token cost and legacy ignores `research.max_llm_calls`,
+  `max_tool_calls`, `max_tokens`, and `wall_clock_s`. Live cross-engine cost
+  comparisons need external caps and/or legacy token accounting.
 - **Retrieval safety:** all model-controlled fetch/HEAD/direct-PDF/browser
   navigation uses `tools/url_policy.py` (http/https, no credentials, public DNS
   addresses only, manual redirect revalidation, and connection-time IP pinning
@@ -1299,6 +1303,15 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   `not_evaluated`, never zero. Overall `partial` is its own summary bucket (not
   failed), live run exceptions are recorded as failed rather than lost, and
   blocked/failed source records cannot satisfy citation validity.
+  Live mode supports explicit `--task-id` selection, `--engine`, pinned
+  `--route deep|academic`, `--planning`/`--no-planning`,
+  `--recon`/`--no-recon`, budget caps, arm labels, and `--save-results` raw-row
+  capture; outputs record `run_spec`. A capped live smoke on `jetpack2`
+  (2027-01-02) is tracked under `docs/eval_results/live-smoke-2027-01-02/`.
+  It is not gate sign-off: verified smoke runs exhausted tight budgets before
+  verification, legacy lacks token/budget accounting, and no independent claim
+  or abstention judge has run. Full production-budget arm comparisons remain
+  pending; `research.engine` stays `legacy` by default.
   `scripts/check_quality.sh` runs full coverage
   (>=80%), ruff, and scoped mypy; CI uses `.github/workflows/quality.yml`.
   Hermetic tests block external sockets/DNS and use tmp checkpoints.

@@ -1,7 +1,8 @@
 # Research Upgrade — Implementation Log
 
 Status: implementation complete for the accepted plan, offline verification
-complete; live canary measurements and rollout-gate sign-off remain pending.
+complete; a capped live smoke is recorded, while full canary measurements and
+rollout-gate sign-off remain pending.
 Two adversarial reviews are recorded at the end.
 
 ## M0 — Evaluation harness, hermetic tests, manifest
@@ -263,8 +264,9 @@ Remaining explicit limitations (not silently claimed as solved):
   requests are not request-intercepted. Default is disabled.
 - Source independence beyond canonical work/URL identity (e.g. syndicated copies
   across unrelated domains, shared authors/publisher) is not fully modeled.
-- Live canary/rollout-gate measurements remain pending; default engine stays
-  legacy.
+- Only a capped two-task live smoke has been run (see the 2027-01-02 follow-up);
+  the full canary matrix and rollout-gate sign-off remain pending, and the
+  default engine stays legacy.
 
 ## Second adversarial review (2027-01-01)
 

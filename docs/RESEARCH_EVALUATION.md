@@ -1,7 +1,7 @@
 # Research Evaluation Harness
 
-Status: implemented for M0; live canary numbers remain to be recorded when an
-LLM endpoint and network access are available.
+Status: implemented; a capped live smoke on `jetpack2` is recorded (2027-01-02),
+while the full production-budget canary gate matrix remains pending.
 
 ## Task set
 
@@ -85,16 +85,19 @@ counted separately in `summary.status_counts`; it is not a failure. Because
 `answer_usefulness` is deliberately not measured offline, a successful
 deterministic score is normally `partial`.
 
-Precision (supported cited claims), coverage, abstention, and cost are reported
-separately. A conservative report that removes unsupported claims can be an
-improvement even if its keyword coverage is slightly lower.
+Citation validity, facet keyword coverage, verifier unsupported rate (verified
+runs only), source diversity, latency, and token usage are reported separately.
+Independent claim precision, abstention, semantic facet coverage, and answer
+usefulness require an additional calibrated judge or human audit. A conservative
+report that removes unsupported claims can be an improvement even if its
+keyword coverage is slightly lower.
 
 ## Baseline and canary policy
 
 The committed baseline in `docs/eval_results/` records `not_evaluated` for live
-dimensions because this implementation environment has no network/live LLM run.
-It is a measurement fixture, not a claim that the legacy routes scored zero or
-passed. Before changing the default engine, record the same task set against
+dimensions because it was created before any live run. It is a measurement
+fixture, not a claim that the legacy routes scored zero or passed. Before
+changing the default engine, record the same task set against
 legacy and verified routes, including the planning-off and planning-on arms, and
 apply the rollout gates in the plan. The current config default remains
 `research.engine: legacy`; verified mode is explicit opt-in until those numbers

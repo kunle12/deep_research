@@ -166,7 +166,7 @@ cache:
 # `profile: auto` resolves deep→general, academic→academic, applied→applied.
 research:
   profile: "auto"                 # auto|general|academic|applied|mixed
-  engine: "legacy"                # legacy|verified
+  engine: "legacy"                # legacy|verified; keep legacy until live canary gates pass
   max_parallel_subagents: 2       # per-run delegated research workers; 1 = sequential
   planning_enabled: true
   recon_enabled: true             # bounded search-only reconnaissance (deep/academic)

@@ -265,7 +265,7 @@ verified engine without removing the legacy routes:
   profile controls source lanes, evidence standards, and planning prompts; it
   is not just a display label.
 - `research.engine` / CLI `--engine` / REST `engine`: `legacy|verified`.
-  **Legacy is the rollout default until live canary gates are measured.**
+  **Legacy is the rollout default until full live canary gates are measured and pass.**
   Verified mode covers `deep` and `academic` routes; quick lookups never pay
   for reconnaissance and other legacy routes retain their existing behavior
   plus safety/source tracking. A report is never silently mixed between engines.
@@ -320,6 +320,16 @@ See [docs/RESEARCH_UPGRADE_PLAN.md](docs/RESEARCH_UPGRADE_PLAN.md),
 [docs/RESEARCH_EVALUATION.md](docs/RESEARCH_EVALUATION.md), and
 [docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md](docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md)
 for the rollout gates, scoring, and implementation record.
+
+The evaluation harness supports offline scoring and live canary arms
+(`--engine`, pinned `--route`, `--planning`/`--no-planning`,
+`--recon`/`--no-recon`, `--task-id`, budget caps, and `--save-results`). A capped
+live smoke on `jetpack2` is recorded in
+[docs/eval_results/live-smoke-2027-01-02/SUMMARY.md](docs/eval_results/live-smoke-2027-01-02/SUMMARY.md).
+That smoke validates the live path but does **not** satisfy the rollout gates:
+the verified smoke runs exhausted tight budgets before verification, legacy
+lacks token/budget accounting, and no independent claim judge was run. Full
+production-budget arm comparisons remain pending, so `legacy` stays the default.
 
 ---
 
@@ -777,6 +787,10 @@ keeps off-topic keyword-overlap papers out of the synthesis and citation graph.
   than figure comprehension.
 - `--max-iterations` applies to deep; `--max-depth` and `--max-papers` apply
   to academic — raising the wrong flag has no effect.
+- `research.max_llm_calls`, `max_tool_calls`, `max_tokens`, and `wall_clock_s`
+  are enforced only by the verified run tracker. Legacy runs have no research
+  tracker and currently report zero token cost in their manifests; live
+  comparisons need external time caps and/or legacy token accounting.
 
 ---
 
