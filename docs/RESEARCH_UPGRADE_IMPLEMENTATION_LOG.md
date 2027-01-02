@@ -1,8 +1,8 @@
 # Research Upgrade — Implementation Log
 
 Status: implementation complete for the accepted plan, offline verification
-complete; a capped live smoke is recorded, while full canary measurements and
-rollout-gate sign-off remain pending.
+complete; capped smoke and a full bounded 32-task × 3-arm live canary matrix
+with blinded judging are recorded, but the rollout gates were not met.
 Two adversarial reviews are recorded at the end.
 
 ## M0 — Evaluation harness, hermetic tests, manifest
@@ -17,8 +17,9 @@ Implemented:
   golden set (`tests/eval/golden_tasks.json`, 8 each profile), deterministic
   scoring, explicit `not_evaluated` status, offline/live modes, temporary run
   roots in live mode. `docs/RESEARCH_EVALUATION.md`; baseline at
-  `docs/eval_results/baseline-2026-12-31.json` (all live metrics not evaluated
-  because no live network/LLM run was performed here).
+  the local evaluation artifact archive's `baseline-2026-12-31.json` (kept outside
+  the repository; all live metrics not evaluated because no live network/LLM run
+  was performed here).
 - Run manifest: `RunManifestBuilder` records run_id, engine, resolved profile,
   models per role, prompt hashes, provider availability, redacted config hash,
   token/tool/time usage, source count, status. Redaction strips credential keys;
@@ -264,9 +265,11 @@ Remaining explicit limitations (not silently claimed as solved):
   requests are not request-intercepted. Default is disabled.
 - Source independence beyond canonical work/URL identity (e.g. syndicated copies
   across unrelated domains, shared authors/publisher) is not fully modeled.
-- Only a capped two-task live smoke has been run (see the 2027-01-02 follow-up);
-  the full canary matrix and rollout-gate sign-off remain pending, and the
-  default engine stays legacy.
+- A bounded full 32-task × 3-arm canary matrix has been run (see the
+  2027-01-02/03 full-matrix follow-up), but its rollout gates were not met and
+  the measurement was confounded by a mid-matrix provider switch and bounded
+  evaluation budgets. Production-budget consistent-provider confirmation and
+  human judge calibration remain pending; the default engine stays legacy.
 
 ## Second adversarial review (2027-01-01)
 
@@ -401,7 +404,7 @@ The live evaluation runner now supports explicit `--task-id` selection,
 
 A capped smoke was run on `jetpack2` at `8cc1a64` against the live endpoint,
 SearXNG, Tavily, Firecrawl, OpenAlex, and Crossref; results are in
-`docs/eval_results/live-smoke-2027-01-02/`. Six runs were scored: verified
+the local evaluation artifact archive's `live-smoke-2027-01-02/`. Six runs were scored: verified
 general planning (default+caps), verified general planning (smoke-config),
 verified general planning minimal,
 legacy general minimal, legacy academic minimal, and verified academic shared
@@ -413,3 +416,41 @@ the unsupported-claim gate remains unmeasured. Legacy token cost remains
 untracked, and legacy ignores verified research budgets. Full 32-task
 production-budget arms, independent claim/abstention judges, and rollout-gate
 sign-off remain pending; `research.engine` stays `legacy` by default.
+
+## Full canary matrix and independent judge (2027-01-02/03)
+
+Implemented the blinded independent judge (`research/judge.py`) and wired it
+into live runs. The judge uses the separate secondary endpoint (Titan
+`deepseek-v4.1-flash`, reasoning disabled by default), is blinded to
+engine/arm/verification metadata, and records abstention, usefulness,
+semantic facet coverage, and load-bearing claim verdicts. Judge evidence is
+loaded from owner-scoped run snapshots (multi-user mode) and uses
+keyword-relevant sentence windows from long sources. Judge failures and run
+timeouts are explicit; `not_supported_rate` counts unsupported + unverifiable
+claims. `--run-timeout-s` bounds legacy runs that ignore the verified tracker.
+
+The full bounded matrix ran all 32 golden tasks × `legacy`,
+`verified-no-planning`, and `verified-planning` on `jetpack2` (96 scored rows,
+0 orchestrator failures) with 4 workers and the bounded canary config. Results
+are in the local evaluation artifact archive's `live-canary-2027-01-02/`. Production budgets were
+piloted first and timed out at 30 minutes on the local endpoint, so the matrix
+used 1 iteration / 2 subquestions / 3 researcher turns, 32 LLM / 48 tool calls,
+300k tokens, 1200s, sequential per-run LLM requests, and academic 2-paper /
+depth-1 caps.
+
+Gate outcome: **NOT met.** Judge `not_supported_rate` was 52.60% legacy,
+52.66% verified-no-planning, and 52.28% verified-planning (required ≤ 26.30%);
+planning mean tokens rose from 27,603 to 108,548 (~3.93×) while coverage per
+1k tokens fell from 0.0170 to 0.0048; verified reports had almost no top-level
+citations (0/32 no-planning, 1/30 planning scored rows); planning had 9
+budget-exhausted runs and 2 timeouts. Explicit abstention improved (16.67%
+legacy → 10% planning / 12.90% no-planning). Academic verified shared profile
+improved semantic facet coverage but worsened judge not-supported rate
+(33.33% legacy → 53.66% verified). `research.engine` remains `legacy`.
+
+Tavily returned plan-usage-limit errors and Firecrawl returned 429s mid-run;
+phase A (40 rows) used the configured chain with fallback, and phase B (56
+rows) resumed SearXNG-only with Firecrawl rescue disabled. This provider
+regime change and the bounded evaluation budgets are recorded limitations;
+production-budget consistent-provider confirmation and human judge
+calibration remain pending.

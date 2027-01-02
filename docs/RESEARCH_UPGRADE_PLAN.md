@@ -1,7 +1,8 @@
 # Research Quality & Planning Upgrade — Implementation Plan
 
-Status: **Implemented; offline verification complete; capped live smoke recorded
-(2027-01-02), full rollout gates pending**
+Status: **Implemented; offline verification complete; capped smoke and full
+bounded 32-task canary matrix recorded (2027-01-02/03); rollout gates NOT met,
+production-budget confirmation pending**
 Progress/self-review: `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`. The rollout
 default remains `research.engine: legacy` until live canary measurements satisfy
 section M5 gates; verified mode is explicit opt-in for deep/academic.

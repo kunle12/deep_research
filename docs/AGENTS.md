@@ -1329,11 +1329,23 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   errors are explicit, and `not_supported_rate` counts unsupported +
   unverifiable. It is an independent LLM judge, not yet a human-calibrated gold
   standard. A capped live smoke on `jetpack2`
-  (2027-01-02) is tracked under `docs/eval_results/live-smoke-2027-01-02/`.
+  (2027-01-02) is recorded in the local evaluation artifact archive outside the
+  repository (`live-smoke-2027-01-02/`).
   It is not gate sign-off: verified smoke runs exhausted tight budgets before
   verification, legacy lacks token/budget accounting, and no independent claim
-  or abstention judge has run. Full production-budget arm comparisons remain
-  pending; `research.engine` stays `legacy` by default.
+  or abstention judge has run.
+  A full bounded 32-task × 3-arm matrix with blinded judging is recorded in the
+  local evaluation artifact archive outside the repository
+  (`live-canary-2027-01-02/`; 96 rows, 0 orchestrator
+  failures). Its gates were NOT met: judge `not_supported_rate` was ~52% for
+  all arms (required ≤ half of legacy 52.60%), planning cost ~3.93× tokens
+  with worse coverage per token, verified reports returned almost no
+  top-level citations, and planning had 9 budget-exhausted runs / 2 timeouts.
+  Only explicit abstention improved. Phase A paid-provider exhaustion forced
+  phase B to SearXNG-only; bounded evaluation budgets were used after
+  production budgets timed out. Production-budget consistent-provider
+  confirmation and human judge calibration remain pending;
+  `research.engine` stays `legacy` by default.
   `scripts/check_quality.sh` runs full coverage
   (>=80%), ruff, and scoped mypy; CI uses `.github/workflows/quality.yml`.
   Hermetic tests block external sockets/DNS and use tmp checkpoints.

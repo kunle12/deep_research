@@ -1,7 +1,9 @@
 # Research Evaluation Harness
 
-Status: implemented; a capped live smoke on `jetpack2` is recorded (2027-01-02),
-while the full production-budget canary gate matrix remains pending.
+Status: implemented; a capped live smoke and a full bounded 32-task × 3-arm
+canary matrix with blinded judging are recorded (2027-01-02/03). The bounded
+matrix did not meet the rollout gates; production-budget confirmation and
+human judge calibration remain pending.
 
 ## Task set
 
@@ -29,7 +31,7 @@ Live smoke/evaluation (network and an LLM endpoint required):
 
 ```bash
 .venv/bin/python scripts/eval_research.py --live --config config.yaml --limit 5 \
-  --output docs/eval_results/live-smoke.json
+  --output path/to/live-smoke.json
 ```
 
 Live mode runs `run_research(..., persist=False, profile=<task profile>,
@@ -131,8 +133,9 @@ keyword coverage is slightly lower.
 
 ## Baseline and canary policy
 
-The committed baseline in `docs/eval_results/` records `not_evaluated` for live
-dimensions because it was created before any live run. It is a measurement
+The local baseline fixture (`baseline-2026-12-31.json`, kept outside the
+repository) records `not_evaluated` for live dimensions because it was created
+before any live run. It is a measurement
 fixture, not a claim that the legacy routes scored zero or passed. Before
 changing the default engine, record the same task set against
 legacy and verified routes, including the planning-off and planning-on arms, and
@@ -140,10 +143,24 @@ apply the rollout gates in the plan. The current config default remains
 `research.engine: legacy`; verified mode is explicit opt-in until those numbers
 exist.
 
-A capped live smoke run on `jetpack2` (2027-01-02) is recorded in
-`docs/eval_results/live-smoke-2027-01-02/SUMMARY.md` with raw rows and scores.
+A capped live smoke run on `jetpack2` (2027-01-02) is recorded in the local
+evaluation artifact archive (`live-smoke-2027-01-02/`, outside the repository)
+with raw rows and scores.
 It validates the live harness and records real legacy/verified outcomes on two
 quick tasks, but it is **not** the full canary gate matrix: the verified arms
 exhausted tight smoke budgets before verification, legacy lacks token tracking
 and research-budget enforcement, and no independent judge was run. The default
 engine remains `legacy`.
+
+A full bounded canary matrix is recorded in the local evaluation artifact
+archive (`live-canary-2027-01-02/`, outside the repository; raw results, scores,
+logs, `gate_report.json`, and provider-regime metadata). It ran all 32 tasks ×
+legacy / verified-no-planning / verified-planning arms with the blinded judge.
+**The rollout gates were not met:** judge `not_supported_rate` was 52.60% legacy,
+52.66% verified-no-planning, and 52.28% verified-planning (required ≤ 26.30%);
+planning raised mean tokens from 27,603 to 108,548 (~3.9×) while coverage per
+1k tokens fell from 0.0170 to 0.0048; verified reports had almost no top-level
+citations; planning had 9 budget-exhausted runs and 2 timeouts. Only explicit
+abstention improved. The matrix used a documented bounded config after
+production budgets timed out on the local model, and phase A paid-provider
+exhaustion forced phase B to SearXNG-only. The default engine remains `legacy`.

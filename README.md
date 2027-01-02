@@ -326,12 +326,17 @@ The evaluation harness supports offline scoring and live canary arms
 `--recon`/`--no-recon`, `--task-id`, budget caps, `--run-timeout-s`, and
 `--save-results`). `--judge` adds a blinded independent judge using the
 configured secondary LLM endpoint for abstention, usefulness, semantic facet
-coverage, and load-bearing claim verdicts. A capped live smoke on `jetpack2` is recorded in
-[docs/eval_results/live-smoke-2027-01-02/SUMMARY.md](docs/eval_results/live-smoke-2027-01-02/SUMMARY.md).
-That smoke validates the live path but does **not** satisfy the rollout gates:
-the verified smoke runs exhausted tight budgets before verification, legacy
-lacks token/budget accounting, and no independent claim judge was run. Full
-production-budget arm comparisons remain pending, so `legacy` stays the default.
+coverage, and load-bearing claim verdicts. Evaluation artifacts are kept as a
+local archive outside the repository and are not tracked in git history: the
+capped two-task live smoke (`live-smoke-2027-01-02/`) and a full bounded 32-task
+× 3-arm matrix with blinded judging (`live-canary-2027-01-02/`).
+The bounded matrix did **not** meet the rollout gates: verified arms did not
+reduce the judge's unsupported/unverifiable load-bearing claim rate, planning
+cost ~3.9× tokens with worse coverage per token, and verified reports returned
+almost no top-level citations. Provider quota exhaustion also forced a
+mid-matrix switch to SearXNG-only for phase B. `research.engine` therefore stays
+`legacy`; a consistent-provider, production-budget confirmation is still needed
+before any rollout.
 
 ---
 
