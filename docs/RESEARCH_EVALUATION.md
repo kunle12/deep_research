@@ -59,7 +59,44 @@ For canary arms, select tasks explicitly and override only the arm knobs:
 config switches for the run. `--route deep|academic` pins the route to avoid
 classifier drift between arms. `--task-id` is repeatable and preserves task-file
 order; `--limit` then caps the selection. `--save-results` stores raw rows
-reusable with `--results`. Live outputs record the arm label and run spec.
+reusable with `--results`. Live outputs record the arm label, run spec, judge
+spec, per-task judgment, and judge summary. `--run-timeout-s` wraps each live
+run in a hard wall-clock cap and records an explicit `TimeoutError` row when it
+fires; this bounds legacy runs that do not use the verified research-budget
+tracker.
+
+## Independent judge
+
+`--judge` runs a blinded judge immediately after each live report, while the
+run's temporary source snapshots still exist. The judge uses the configured
+`llm.secondary` endpoint by default (`--judge-base-url`/`--judge-model` override
+it), so judging is independent from the primary generation endpoint. The judge
+prompt receives only the task query/labels, final report markdown, citations,
+and excerpts from cited (then other available) source snapshots. It does not
+receive engine name, arm label, verification status, or internal verifier
+explanations.
+
+The compact structured judgment records:
+
+- `abstention`: `answered`, `partial`, or `abstained` (explicit refusal/no
+  usable answer);
+- `answer_usefulness.score`: 0–4 rubric score;
+- semantic facet status (`covered`=1, `partial`=0.5, `missing`=0) aligned to
+  the task's required facets;
+- up to 12 load-bearing claims with `supported` / `unsupported` /
+  `unverifiable` verdicts.
+
+`judge_summary` aggregates valid judgments and explicit judge errors:
+`abstained_rate`, `answered_rate`, `usefulness_mean`,
+`semantic_facet_coverage_mean`, `supported_rate`, `unsupported_rate`,
+`not_supported_rate` (unsupported + unverifiable), and
+`mean_task_not_supported_rate`. Judge failures are recorded as errors and are
+never silently treated as passes.
+
+The judge is an independent **LLM** evaluator, not a human-calibrated gold
+standard. Gate sign-off still requires human spot-checking/adjudication of a
+sample and reporting agreement; `unverifiable` claims are counted in
+`not_supported_rate` rather than hidden.
 
 ## Metrics and interpretation
 
@@ -74,8 +111,8 @@ reusable with `--results`. Live outputs record the arm label and run spec.
   verification records. Legacy reports (`verification_status="not_applied"`) are
   `not_evaluated`. Threshold 10% is provisional.
 - **source_diversity**: distinct registrable domains among available captured sources.
-- **answer_usefulness**: `not_evaluated` until a calibrated LLM/human rubric
-  judge is supplied; the offline harness does not pretend to measure it.
+- **answer_usefulness**: deterministic offline scoring leaves it `not_evaluated`;
+  live `--judge` adds a separate blinded `usefulness_mean` (0–4 rubric).
 - **latency_s / token_cost**: from the run manifest's usage counters.
 
 Task status is `failed` if any metric failed, `not_evaluated` if every metric is

@@ -1320,8 +1320,15 @@ limits are recorded in `docs/RESEARCH_UPGRADE_IMPLEMENTATION_LOG.md`.
   blocked/failed source records cannot satisfy citation validity.
   Live mode supports explicit `--task-id` selection, `--engine`, pinned
   `--route deep|academic`, `--planning`/`--no-planning`,
-  `--recon`/`--no-recon`, budget caps, arm labels, and `--save-results` raw-row
-  capture; outputs record `run_spec`. A capped live smoke on `jetpack2`
+  `--recon`/`--no-recon`, budget caps, `--run-timeout-s` hard per-run cap,
+  arm labels, and `--save-results` raw-row capture; outputs record `run_spec`.
+  `--judge` evaluates each live report with the separate secondary endpoint
+  (`research/judge.py`) while temporary source snapshots still exist. The judge
+  is blinded to engine/arm/verification metadata and records abstention,
+  usefulness, semantic facet status, and load-bearing claim verdicts; judge
+  errors are explicit, and `not_supported_rate` counts unsupported +
+  unverifiable. It is an independent LLM judge, not yet a human-calibrated gold
+  standard. A capped live smoke on `jetpack2`
   (2027-01-02) is tracked under `docs/eval_results/live-smoke-2027-01-02/`.
   It is not gate sign-off: verified smoke runs exhausted tight budgets before
   verification, legacy lacks token/budget accounting, and no independent claim

@@ -29,7 +29,7 @@ def _endpoint() -> JudgeEndpoint:
         api_key="test",
         model="deepseek-v4.1-flash",
         timeout_s=30.0,
-        max_tokens=2000,
+        max_tokens=1500,
         max_report_chars=5000,
         max_evidence_chars=3000,
     )
@@ -114,7 +114,7 @@ def test_judge_prompt_is_blinded_and_contains_task_and_evidence() -> None:
     assert "Evidence text supports X->Y." in prompt
     assert "secret-arm-label" not in prompt
     assert "secret-verification-label" not in prompt
-    assert "Return strict JSON only" in messages[0]["content"]
+    assert "return strict JSON only" in messages[0]["content"]
 
 
 def test_parse_judgment_accepts_fenced_json_and_normalizes_fields() -> None:
@@ -146,6 +146,7 @@ async def test_judge_report_aligns_facets_and_records_usage() -> None:
         async def create(self, **kwargs: Any) -> SimpleNamespace:
             assert kwargs["temperature"] == 0
             assert kwargs["model"] == "deepseek-v4.1-flash"
+            assert kwargs["extra_body"] == {"reasoning_effort": "none"}
             return SimpleNamespace(
                 choices=[
                     SimpleNamespace(

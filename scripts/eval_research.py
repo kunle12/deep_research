@@ -98,6 +98,7 @@ async def run_live(
     budget_overrides: dict[str, Any] | None = None,
     arm: str = "",
     judge_endpoint: JudgeEndpoint | None = None,
+    run_timeout_s: float | None = None,
 ) -> list[dict]:
     from deep_research import run_research
 
@@ -119,13 +120,18 @@ async def run_live(
             run_cfg.research.checkpoint_dir = str(tmp / "checkpoints")
             run_cfg.research.source_store_dir = str(tmp / "sources")
             try:
-                report = await run_research(
+                research_coro = run_research(
                     task["query"],
                     run_cfg,
                     persist=False,
                     profile=task.get("intended_profile"),
                     engine=engine,
                     path_override=route,
+                )
+                report = (
+                    await asyncio.wait_for(research_coro, timeout=run_timeout_s)
+                    if run_timeout_s is not None
+                    else await research_coro
                 )
                 report_dict = report.model_dump(mode="json")
                 row: dict[str, Any] = {
@@ -150,6 +156,15 @@ async def run_live(
                         )
                     except Exception as exc:
                         row["judge"] = {"error": f"{type(exc).__name__}: {exc}"}
+                results.append(row)
+            except TimeoutError:
+                row = {
+                    "task_id": task["id"],
+                    "arm": arm,
+                    "error": f"TimeoutError: run exceeded {run_timeout_s}s",
+                }
+                if judge_endpoint is not None:
+                    row["judge"] = {"error": "run timeout; no report to judge"}
                 results.append(row)
             except Exception as exc:  # recorded failure, not silently skipped
                 row = {
@@ -241,7 +256,18 @@ def main() -> int:
         help="override the judge model name",
     )
     parser.add_argument("--judge-timeout-s", type=float, default=None)
-    parser.add_argument("--judge-max-tokens", type=int, default=8000)
+    parser.add_argument("--judge-max-tokens", type=int, default=1500)
+    parser.add_argument(
+        "--judge-reasoning-effort",
+        default="none",
+        help="reasoning_effort sent to the judge endpoint (empty to omit)",
+    )
+    parser.add_argument(
+        "--run-timeout-s",
+        type=float,
+        default=None,
+        help="hard wall-clock cap for each live run (also records a timeout row)",
+    )
     args = parser.parse_args()
 
     tasks_doc = load_json(Path(args.tasks))
@@ -271,6 +297,8 @@ def main() -> int:
         elif isinstance(raw, dict):
             recorded = {k: v for k, v in raw.items() if isinstance(v, dict)}
     judge_endpoint: JudgeEndpoint | None = None
+    if args.run_timeout_s is not None and args.run_timeout_s <= 0:
+        parser.error("--run-timeout-s must be positive")
     if args.live:
         if args.judge:
             if args.judge_max_tokens <= 0:
@@ -284,6 +312,7 @@ def main() -> int:
                     model=args.judge_model or None,
                     timeout_s=args.judge_timeout_s,
                     max_tokens=args.judge_max_tokens,
+                    reasoning_effort=args.judge_reasoning_effort,
                 )
             except JudgeError as exc:
                 parser.error(str(exc))
@@ -299,6 +328,7 @@ def main() -> int:
                 budget_overrides=budget_overrides,
                 arm=args.arm,
                 judge_endpoint=judge_endpoint,
+                run_timeout_s=args.run_timeout_s,
             )
         )
         if args.save_results:
@@ -349,6 +379,7 @@ def main() -> int:
             "planning": args.planning,
             "recon": args.recon,
             "budgets": budget_overrides,
+            "run_timeout_s": args.run_timeout_s,
         }
         if judge_endpoint is not None:
             judged_rows = [
@@ -363,6 +394,7 @@ def main() -> int:
                 "base_url": judge_endpoint.base_url,
                 "timeout_s": judge_endpoint.timeout_s,
                 "max_tokens": judge_endpoint.max_tokens,
+                "reasoning_effort": judge_endpoint.reasoning_effort,
             }
             judge_by_task = {
                 str(row.get("task_id")): row.get("judge")

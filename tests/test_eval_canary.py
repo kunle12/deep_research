@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from typing import Any
@@ -65,3 +66,24 @@ def test_cli_selects_task_ids_and_records_live_spec(
     doc: Any = json.loads(output.read_text(encoding="utf-8"))
     assert [row["task_id"] for row in doc["tasks"]] == ["general-ev-charging-standards"]
     assert doc["summary"]["tasks"] == 1
+
+
+@pytest.mark.asyncio
+async def test_run_live_records_explicit_timeout_row(monkeypatch) -> None:
+    import deep_research
+
+    async def slow_research(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(1)
+        return None
+
+    monkeypatch.setattr(deep_research, "run_research", slow_research)
+    rows = await eval_research.run_live(
+        [{"id": "t1", "query": "q"}],
+        "config.yaml",
+        None,
+        arm="legacy-test",
+        run_timeout_s=0.01,
+    )
+    assert rows[0]["task_id"] == "t1"
+    assert rows[0]["arm"] == "legacy-test"
+    assert rows[0]["error"].startswith("TimeoutError: run exceeded")

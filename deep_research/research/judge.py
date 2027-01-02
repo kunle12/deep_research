@@ -26,9 +26,10 @@ class JudgeEndpoint:
     api_key: str
     model: str
     timeout_s: float = 180.0
-    max_tokens: int = 8000
-    max_report_chars: int = 40000
-    max_evidence_chars: int = 40000
+    max_tokens: int = 1500
+    max_report_chars: int = 8000
+    max_evidence_chars: int = 8000
+    reasoning_effort: str = "none"
 
 
 _ABSTENTION = {"answered", "partial", "abstained"}
@@ -43,7 +44,8 @@ def judge_endpoint_from_config(
     base_url: str | None = None,
     model: str | None = None,
     timeout_s: float | None = None,
-    max_tokens: int = 8000,
+    max_tokens: int = 1500,
+    reasoning_effort: str = "none",
 ) -> JudgeEndpoint:
     """Resolve an independent judge endpoint from config and explicit overrides."""
     llm = getattr(cfg, "llm", None)
@@ -71,6 +73,7 @@ def judge_endpoint_from_config(
         model=endpoint_model,
         timeout_s=endpoint_timeout,
         max_tokens=max_tokens,
+        reasoning_effort=reasoning_effort,
     )
 
 
@@ -135,7 +138,7 @@ def _source_block(
     if url:
         parts.append(f"URL: {url}")
     if snippet:
-        parts.append(f"CITATION SNIPPET: {snippet[:800]}")
+        parts.append(f"CITATION SNIPPET: {snippet[:300]}")
     if excerpt:
         parts.append(f"SNAPSHOT EXCERPT: {excerpt}")
     if not excerpt and not snippet:
@@ -189,20 +192,19 @@ def build_judge_messages(
         "only when the supplied evidence explicitly supports it; mark it "
         "unsupported when contradicted or when no supplied evidence supports "
         "it, and unverifiable when evidence is missing or insufficient. "
-        "Return strict JSON only, with no markdown fences or extra text."
+        "Keep the output compact and return strict JSON only, with no markdown "
+        "fences, rationales, source-id lists, or extra text."
     )
     schema = """{
   "abstention": "answered" | "partial" | "abstained",
-  "answer_usefulness": {"score": 0 | 1 | 2 | 3 | 4, "rationale": "..."},
+  "usefulness": 0 | 1 | 2 | 3 | 4,
   "facets": [
-    {"facet": "<exact required facet text>", "status": "covered" | "partial" | "missing", "rationale": "..."}
+    {"facet": "<exact required facet text>", "status": "covered" | "partial" | "missing"}
   ],
   "claims": [
-    {"text": "<claim from report>", "importance": "load_bearing" | "supporting",
-     "verdict": "supported" | "unsupported" | "unverifiable",
-     "source_ids": ["src_..."], "rationale": "..."}
-  ],
-  "notes": "..."
+    {"text": "<concise claim from report>", "importance": "load_bearing" | "supporting",
+     "verdict": "supported" | "unsupported" | "unverifiable"}
+  ]
 }"""
     user = f"""TASK QUERY:
 {task.get("query", "")}
@@ -229,14 +231,14 @@ Evaluation rules:
 1. "abstention": use "answered" for a substantive answer to the query,
    "partial" for an answer with major omissions or unresolved gaps, and
    "abstained" only when the report refuses/declines or provides no usable answer.
-2. "answer_usefulness.score": 4 = comprehensive and directly useful;
+2. "usefulness": 4 = comprehensive and directly useful;
    3 = useful with minor gaps; 2 = partial usefulness; 1 = poor; 0 = unusable.
 3. Facets: covered = the report substantively addresses the facet;
    partial = only part of the facet is addressed; missing = not addressed.
 4. Claims: list at most 12 of the most load-bearing factual claims made by the
    report. Do not invent claims absent from the report. Include supporting
    claims only if needed to explain the answer. Judge each claim against the
-   supplied evidence; cite matching source_ids when supported.
+   supplied evidence.
 5. Return the JSON object only, matching this schema:
 {schema}"""
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -267,9 +269,12 @@ def parse_judgment(raw: str) -> dict[str, Any]:
         raise JudgeError(f"invalid judge abstention: {abstention!r}")
 
     usefulness = parsed.get("answer_usefulness")
-    if not isinstance(usefulness, dict):
-        raise JudgeError("judge response missing answer_usefulness")
-    score_value = usefulness.get("score")
+    if isinstance(usefulness, dict):
+        score_value = usefulness.get("score")
+        rationale = str(usefulness.get("rationale") or "")
+    else:
+        score_value = parsed.get("usefulness")
+        rationale = ""
     if isinstance(score_value, bool) or not isinstance(score_value, (int, float, str)):
         raise JudgeError("judge usefulness score is not an integer")
     try:
@@ -278,7 +283,7 @@ def parse_judgment(raw: str) -> dict[str, Any]:
         raise JudgeError("judge usefulness score is not an integer") from exc
     if score < 0 or score > 4:
         raise JudgeError("judge usefulness score outside 0..4")
-    usefulness = {"score": score, "rationale": str(usefulness.get("rationale") or "")}
+    usefulness = {"score": score, "rationale": rationale}
 
     raw_facets = parsed.get("facets")
     if not isinstance(raw_facets, list):
@@ -391,6 +396,9 @@ async def judge_report(
             messages=cast(Any, messages),
             max_tokens=endpoint.max_tokens,
             temperature=0,
+            extra_body={"reasoning_effort": endpoint.reasoning_effort}
+            if endpoint.reasoning_effort
+            else None,
         )
     except Exception as exc:
         raise JudgeError(f"judge endpoint failed: {type(exc).__name__}: {exc}") from exc

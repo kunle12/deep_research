@@ -323,8 +323,10 @@ for the rollout gates, scoring, and implementation record.
 
 The evaluation harness supports offline scoring and live canary arms
 (`--engine`, pinned `--route`, `--planning`/`--no-planning`,
-`--recon`/`--no-recon`, `--task-id`, budget caps, and `--save-results`). A capped
-live smoke on `jetpack2` is recorded in
+`--recon`/`--no-recon`, `--task-id`, budget caps, `--run-timeout-s`, and
+`--save-results`). `--judge` adds a blinded independent judge using the
+configured secondary LLM endpoint for abstention, usefulness, semantic facet
+coverage, and load-bearing claim verdicts. A capped live smoke on `jetpack2` is recorded in
 [docs/eval_results/live-smoke-2027-01-02/SUMMARY.md](docs/eval_results/live-smoke-2027-01-02/SUMMARY.md).
 That smoke validates the live path but does **not** satisfy the rollout gates:
 the verified smoke runs exhausted tight budgets before verification, legacy
