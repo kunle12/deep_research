@@ -134,6 +134,40 @@ def test_judge_prompt_is_blinded_and_contains_task_and_evidence() -> None:
     assert "return strict JSON only" in messages[0]["content"]
 
 
+def test_long_snapshot_uses_keyword_relevant_excerpt() -> None:
+    task = {
+        "query": "Does sodium reduction lower hypertension risk?",
+        "required_facets": ["Sodium reduction and hypertension risk"],
+        "known_traps": [],
+        "must_not_claim": [],
+    }
+    irrelevant = "The archive catalog lists unrelated historical photographs. " * 80
+    relevant = (
+        "In the randomized trial, sodium reduction lowered hypertension risk "
+        "for adults with high baseline intake."
+    )
+    result = {
+        "markdown": "Report: sodium reduction lowered hypertension risk.",
+        "citations": [
+            {"source_id": "src_a", "title": "Trial", "url": "https://example.test/a"}
+        ],
+        "sources": [{"source_id": "src_a", "access_status": "available"}],
+    }
+    endpoint = JudgeEndpoint(
+        base_url="http://titan:8081/v1",
+        api_key="test",
+        model="judge",
+        max_report_chars=2000,
+        max_evidence_chars=600,
+    )
+    messages = build_judge_messages(
+        task, result, {"src_a": irrelevant + relevant}, endpoint
+    )
+    prompt = messages[0]["content"] + messages[1]["content"]
+    assert "sodium reduction lowered hypertension risk" in prompt.lower()
+    assert "unrelated historical photographs" not in prompt
+
+
 def test_parse_judgment_accepts_fenced_json_and_normalizes_fields() -> None:
     raw = "```json\n" + json.dumps(_judgment()) + "\n```"
     parsed = parse_judgment(raw)

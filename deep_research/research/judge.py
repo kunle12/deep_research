@@ -31,7 +31,7 @@ class JudgeEndpoint:
     timeout_s: float = 180.0
     max_tokens: int = 1000
     max_report_chars: int = 7000
-    max_evidence_chars: int = 6000
+    max_evidence_chars: int = 9000
     reasoning_effort: str = "none"
 
 
@@ -39,6 +39,62 @@ _ABSTENTION = {"answered", "partial", "abstained"}
 _FACET_STATUS = {"covered", "partial", "missing"}
 _IMPORTANCE = {"load_bearing", "supporting"}
 _VERDICT = {"supported", "unsupported", "unverifiable"}
+_STOP = {
+    "the", "and", "for", "with", "that", "this", "from", "into", "what", "when",
+    "how", "why", "does", "should", "which", "about", "their", "there", "have",
+    "must", "using", "used", "between", "under", "over", "most", "more", "less",
+    "they", "them", "these", "those", "also", "only", "than", "then", "such",
+    "would", "could", "might", "will", "can", "may", "not", "but", "are", "was",
+    "were", "been", "being", "has", "had", "its", "our", "your", "you", "we",
+}
+
+
+def _keywords(task: dict[str, Any], markdown: str) -> set[str]:
+    text = " ".join(
+        [
+            str(task.get("query") or ""),
+            *[str(facet) for facet in task.get("required_facets") or []],
+            *[str(trap) for trap in task.get("known_traps") or []],
+            markdown,
+        ]
+    )
+    words = [
+        word
+        for word in re.findall(r"[a-zA-Z0-9][a-zA-Z0-9_-]{3,}", text.lower())
+        if word not in _STOP
+    ]
+    return {word for word, _ in Counter(words).most_common(100)}
+
+
+def _relevant_excerpt(text: str, keywords: set[str], max_chars: int) -> str:
+    """Keep keyword-relevant sentence windows from long snapshots."""
+    if len(text) <= max_chars:
+        return text
+    chunks = [
+        part.strip()
+        for part in re.split(r"\n+|(?<=[.!?])\s+", text)
+        if part.strip()
+    ]
+    scored: list[tuple[int, int, str]] = []
+    for index, chunk in enumerate(chunks):
+        lower = chunk.lower()
+        hits = sum(1 for keyword in keywords if keyword in lower)
+        if hits:
+            scored.append((hits, index, chunk))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    selected: list[tuple[int, str]] = []
+    used = 0
+    for _, index, chunk in scored:
+        room = max_chars - used
+        if room <= 80:
+            break
+        piece = chunk[:room]
+        selected.append((index, piece))
+        used += len(piece) + 5
+    if not selected:
+        return text[:max_chars]
+    selected.sort(key=lambda item: item[0])
+    return "\n…\n".join(piece for _, piece in selected)[:max_chars]
 
 
 def judge_endpoint_from_config(
@@ -127,6 +183,7 @@ def _source_block(
     result: dict[str, Any],
     source_texts: dict[str, str],
     per_source_chars: int,
+    keywords: set[str],
 ) -> str:
     source = next(
         (
@@ -148,7 +205,7 @@ def _source_block(
     url = str(citation.get("url") or source.get("final_url") or source.get("requested_url") or "")
     snippet = str(citation.get("snippet") or "").strip()
     snapshot = str(source_texts.get(source_id) or "").strip()
-    excerpt = snapshot[:per_source_chars]
+    excerpt = _relevant_excerpt(snapshot, keywords, per_source_chars)
     parts = [f"[{source_id}] {title}".strip()]
     if url:
         parts.append(f"URL: {url}")
@@ -185,12 +242,13 @@ def build_judge_messages(
         if isinstance(citation, dict)
     ]
     chosen = evidence_source_ids(result)
+    keywords = _keywords(task, markdown)
     per_source = max(
         300,
         endpoint.max_evidence_chars // max(1, len(chosen)),
     )
     evidence_blocks = [
-        _source_block(source_id, result, source_texts, per_source)
+        _source_block(source_id, result, source_texts, per_source, keywords)
         for source_id in chosen
         if source_texts.get(source_id) or any(
             isinstance(item, dict) and item.get("source_id") == source_id
