@@ -10,10 +10,13 @@ by default so judging does not share the generation model.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
+
+from deep_research.citations import normalize_url
 
 
 class JudgeError(Exception):
@@ -78,16 +81,19 @@ def judge_endpoint_from_config(
 
 
 def evidence_source_ids(result: dict[str, Any], *, max_sources: int = 12) -> list[str]:
-    """Choose cited sources first, then other available sources for the judge."""
+    """Choose cited/linked sources first, then other available sources."""
     ordered: list[str] = []
     seen: set[str] = set()
+
+    def add(source_id: str) -> None:
+        if source_id and source_id not in seen and len(ordered) < max_sources:
+            seen.add(source_id)
+            ordered.append(source_id)
+
     for citation in result.get("citations") or []:
         if not isinstance(citation, dict):
             continue
-        sid = str(citation.get("source_id") or "")
-        if sid and sid not in seen:
-            seen.add(sid)
-            ordered.append(sid)
+        add(str(citation.get("source_id") or ""))
     available = [
         source
         for source in result.get("sources") or []
@@ -95,13 +101,22 @@ def evidence_source_ids(result: dict[str, Any], *, max_sources: int = 12) -> lis
         and str(source.get("access_status") or "available") == "available"
         and source.get("source_id")
     ]
+    markdown = str(result.get("markdown") or "")
+    markdown_urls = {
+        normalize_url(url.rstrip(".,;:!?)]}>\"'"))
+        for url in re.findall(r"https?://[^\s<>\"')\]]+", markdown)
+    }
+    markdown_urls.discard("")
+    for source in available:
+        url = normalize_url(
+            str(source.get("final_url") or source.get("requested_url") or "")
+        )
+        if url and url in markdown_urls:
+            add(str(source.get("source_id") or ""))
     # Prefer full documents over search snippets when filling unused slots.
     available.sort(key=lambda source: str(source.get("content_type") or "") == "snippet")
     for source in available:
-        sid = str(source.get("source_id") or "")
-        if sid and sid not in seen:
-            seen.add(sid)
-            ordered.append(sid)
+        add(str(source.get("source_id") or ""))
         if len(ordered) >= max_sources:
             break
     return ordered[:max_sources]

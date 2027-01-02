@@ -78,6 +78,23 @@ def test_evidence_source_ids_puts_cited_first_and_prefers_full_documents() -> No
     assert ids == ["src_cited", "src_doc", "src_snippet"]
 
 
+def test_evidence_source_ids_prioritizes_urls_linked_in_markdown() -> None:
+    result = {
+        "markdown": "Claim supported by [source](https://example.test/doc).",
+        "citations": [],
+        "sources": [
+            {"source_id": "src_snippet", "content_type": "snippet", "access_status": "available"},
+            {
+                "source_id": "src_doc",
+                "content_type": "text",
+                "final_url": "https://example.test/doc",
+                "access_status": "available",
+            },
+        ],
+    }
+    assert evidence_source_ids(result, max_sources=2) == ["src_doc", "src_snippet"]
+
+
 def test_judge_prompt_is_blinded_and_contains_task_and_evidence() -> None:
     task = {
         "query": "Does X cause Y?",
