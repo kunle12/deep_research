@@ -48,6 +48,25 @@ def test_url_source_extra_phrase_extension() -> None:
     assert query_asks_for_follow_up("is this authoritative", cfg.follow_up_trigger_phrases) is True
 
 
+def test_webui_theme_defaults_to_original() -> None:
+    cfg = AgentTopConfig()
+    assert cfg.pdl.webui.theme == "original"
+
+
+def test_webui_theme_accepts_lcars_opt_in() -> None:
+    cfg = AgentTopConfig.model_validate({"pdl": {"webui": {"theme": "lcars"}}})
+    assert cfg.pdl.webui.theme == "lcars"
+
+
+def test_webui_theme_rejects_unknown_value() -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        AgentTopConfig.model_validate({"pdl": {"webui": {"theme": "private"}}})
+    with pytest.raises(ValidationError):
+        AgentTopConfig.model_validate({"pdl": {"webui": {"unsupported_key": True}}})
+
+
 def test_force_path_enum_values() -> None:
     from pydantic import ValidationError
 

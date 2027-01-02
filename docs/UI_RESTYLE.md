@@ -1,18 +1,44 @@
 # Web UI restyle — LCARS theme
 
-Status: implemented 2026-11-25. Proposals live in
+Status: implemented 2026-11-25, made opt-in on 2027-01-02. Proposals live in
 [`docs/ui-mockups-lcars/`](ui-mockups-lcars/README.md).
 
-The web UI now uses the LCARS (Okudagram) design language from
-`~/dev/kunle_workspace/docs/mockups`, applied to every screen and dialog.
-Light is the default theme; dark is a persisted toggle.
+The LCARS (Okudagram) design language from
+`~/dev/kunle_workspace/docs/mockups` remains available as a private workspace
+theme, applied to every LCARS screen and dialog. Light is the LCARS default;
+dark is a persisted toggle.
+
+## Theme selection (2027-01-02)
+
+The shipped web UI default is the pre-restyle **original** theme. Select a
+theme under `pdl.webui.theme` (`"original"` is the default):
+
+```yaml
+pdl:
+  webui:
+    theme: lcars     # opt into LCARS; omit or use "original" for the default UI
+```
+
+- `original` serves `static/index.html` + `static/styles.css` (the pre-LCARS
+  shell and stylesheet). Light/dark follows `prefers-color-scheme` unless the
+  user saves an explicit choice with `localStorage["dr-theme"]`.
+- `lcars` serves `static/index-lcars.html` + `static/styles-lcars.css` (the
+  restyled shell and token set described below). It remains light-first and
+  keeps the LCARS clock, telemetry band, shared-count badge, access-panel tabs
+  and mobile layout.
+- Both shells use the same ES modules under `static/js/` and the same API.
+  Functional fixes from the restyle (dialog focus traps, SVG namespace, job
+  progress overlay, read-only share controls, sign-out reload) stay in both.
+  LCARS-only chrome is gated on `document.documentElement.dataset.uiTheme`.
+- The local Kunle-workspace integration opts in with
+  `pdl.webui.theme: lcars` in its deployment `config.yaml`.
 
 ## Approved decisions
 
 | # | Decision | Implementation |
 |---|----------|----------------|
 | 1 | No rail | Rails removed entirely (duplicated the band and wasted width). The bottom band's last segment is the `Shared <count>` link (replacing the static `PDL` label); the old blue top-bar stub is now a live clock |
-| 2 | Light first | `:root` is the light token set; `[data-theme="dark"]` overrides. `initTheme()` defaults to light unless the user saved dark |
+| 2 | Light first (LCARS) | `:root` is the light token set; `[data-theme="dark"]` overrides. `initTheme()` defaults LCARS to light unless the user saved dark |
 | 3 | Real telemetry | Bottom band shows live `reports · artifacts`, `tags`, auth mode and the PDL tag; the top-bar Shared count comes from `listSharedWithMe()` |
 | 4 | Keep the SSO tab | Access panel shows `EMAIL` (active) + `SSO · soon`; SSO integration lands after this restyle |
 | 5 | Replace native prompts | `promptDialog()` / `alertDialog()` in `views/dialog.js`; rename, add source and error paths use them |
@@ -26,7 +52,7 @@ Light is the default theme; dark is a persisted toggle.
   dark paper `#0E0F12`, screen `#16181D → #0F1114`, ink `#EDE7DF`.
 - **Type** — Saira Extra Condensed (display, uppercase, tracked), Saira (UI),
   IBM Plex Mono (kickers, labels, meta, readouts). Self-hosted woff2 in
-  `deep_research/webui/static/fonts/`, declared in `styles.css` (`@font-face`);
+  `deep_research/webui/static/fonts/`, declared in `styles-lcars.css` (`@font-face`);
   no third-party requests (CSP `default-src 'self'`).
 - **Shape** — LCARS elbows (`0 17px 17px 0` pills), 16 px cards, 18–20 px
   dialog/section panels, 24 px screen panel, 20 px bottom-band top radius.
@@ -37,7 +63,7 @@ Light is the default theme; dark is a persisted toggle.
 
 ## Layout / DOM
 
-`static/index.html`:
+`static/index-lcars.html`:
 
 ```
 .topbar      brand capsule · PDL tag · live clock · search · account (email + Workspace in SSO) · theme · new research

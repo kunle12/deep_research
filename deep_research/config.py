@@ -604,6 +604,19 @@ class PDLRefreshConfig(BaseModel):
     notify_on_change: list[str] = Field(default_factory=lambda: ["log"])
 
 
+class PDLWebUIConfig(BaseModel):
+    """Presentation settings for the bundled web UI.
+
+    ``original`` is the project's default look. ``lcars`` opts into the
+    private Kunle-workspace LCARS theme (light-first, self-hosted fonts) for
+    deployments that integrate with that workspace.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    theme: Literal["original", "lcars"] = "original"
+
+
 class PDLConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -612,6 +625,7 @@ class PDLConfig(BaseModel):
     storage: PDLStorageConfig = Field(default_factory=PDLStorageConfig)
     refresh: PDLRefreshConfig = Field(default_factory=PDLRefreshConfig)
     auth: PDLAuthConfig = Field(default_factory=PDLAuthConfig)
+    webui: PDLWebUIConfig = Field(default_factory=PDLWebUIConfig)
     # Opt-in: after each run, download + archive PDFs for citations that carry
     # an arxiv_id so the web UI can serve local copies. Deep-path citations
     # reference arXiv papers without downloading them, so without this they

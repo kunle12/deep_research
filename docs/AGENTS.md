@@ -574,31 +574,46 @@ the old defaults.
   next await point, so without this a cancel would return while the job still
   read `running`); the terminal `cancelled` event fires when the handler runs.
 
-### LCARS theme (2026-11 restyle)
+### Web UI themes (original default + opt-in LCARS)
 
-- **Single stylesheet**: `webui/static/styles.css` owns all tokens, layout and
-  components. Light is the default (`:root` tokens); `:root[data-theme="dark"]`
-  overrides them. `app.js::initTheme()` defaults to light and persists the
-  toggle in `localStorage["dr-theme"]`. Do not reintroduce
-  `prefers-color-scheme` as a theme author — light-first is a product decision.
-- **Fonts are self-hosted** (`webui/static/fonts/*.woff2`, declared via
-  `@font-face` at the top of `styles.css`). CSP is `default-src 'self'`; never
-  add CDN font/link tags.
-- **Frame contract**: `index.html` must keep the IDs `#app`, `#global-search`,
-  `#theme-toggle`, `#stats`, `#new-research`, `#account`, `#nav-shared`;
-  `app.js` additionally drives `#shared-count` (inside the bottom-band Shared
-  link), `#top-clock` (live local time) and the `#telemetry-tags` /
-  `#telemetry-mode` readouts. `#stats` lives in the bottom telemetry band.
-  There is no left rail — navigation is the brand link plus the bottom-band
-  Shared segment.
+- **Theme selection**: `pdl.webui.theme` (`"original"` default, `"lcars"`
+  opt-in) is loaded into `app.state.ui_theme`; the `/` handler serves
+  `static/index.html` or `static/index-lcars.html`. Both shells use the same
+  `static/js/` modules and API. The Kunle-workspace integration sets `lcars`
+  in its deployment config.
+- **Original theme** (`static/index.html` + `static/styles.css`): pre-restyle
+  blue-accent layout with header search/stats/shared link. Light/dark follows
+  `prefers-color-scheme` unless the user saved an explicit choice. Do not add
+  LCARS fonts or tokens to this stylesheet.
+- **LCARS theme** (`static/index-lcars.html` + `static/styles-lcars.css`):
+  light-first (`:root` tokens, `:root[data-theme="dark"]` overrides). Fonts are
+  self-hosted (`webui/static/fonts/*.woff2`, declared via `@font-face` at the
+  top of `styles-lcars.css`). CSP is `default-src 'self'`; never add CDN
+  font/link tags. `app.js::initTheme()` defaults LCARS to light and persists the
+  toggle in `localStorage["dr-theme"]`.
+- **Theme-aware JS**: `<html data-ui-theme="original|lcars">` is set by each
+  shell. Shared modules must null-guard LCARS-only elements (`#shared-count`,
+  `#telemetry-tags`, `#telemetry-mode`, `#top-clock`) and gate LCARS-only
+  chrome (`applyAuthChrome`, `setNavActive`, `refreshSharedCount`,
+  access-panel auth tabs) on
+  `document.documentElement.dataset.uiTheme === "lcars"`. The original shell
+  keeps its own header chrome and does not fetch the shared-count badge.
+- **Frame contract (LCARS)**: `index-lcars.html` must keep the IDs `#app`,
+  `#global-search`, `#theme-toggle`, `#stats`, `#new-research`, `#account`,
+  `#nav-shared`, `#shared-count`, `#top-clock`, `#telemetry-tags`,
+  `#telemetry-mode`. `#stats` lives in the bottom telemetry band; there is no
+  left rail (navigation is the brand link plus the bottom-band Shared segment).
+  Original `index.html` keeps the first seven IDs; `#stats` stays in the header
+  and the clock/band readouts do not exist.
 - **Class names are the API** between views and CSS. Views build DOM with raw
-  class names (`.card`, `.panel`, `.chip`, `.badge-<path>`, `.modal`, …); when
-  restyling, prefer changing `styles.css` over renaming classes in views.
-  Path-coloured card accent bars rely on `:has(.badge-<path>)`.
+  class names (`.card`, `.panel`, `.chip`, `.badge-<path>`, `.modal`, …); prefer
+  changing the active theme stylesheet over renaming classes in views. LCARS
+  path-coloured card accent bars rely on `:has(.badge-<path>)`. Original CSS
+  also styles the shared additions `.workspace-link` and `.text-input.mono`.
 - **Theme bootstrap**: `static/js/theme-init.js` is a tiny classic script in
-  `<head>` **before** the stylesheet; it applies the saved `data-theme` before
-  first paint. Keep it there (removing it reintroduces a light flash for dark
-  users). `app.js::initTheme()` only handles the toggle.
+  `<head>` **before** the stylesheet in both shells; it applies the saved
+  `data-theme` per theme before first paint. Keep it there.
+  `app.js::initTheme()` only handles the toggle.
 - **Dialogs**: use `views/dialog.js` (`confirmDialog`, `promptDialog`,
   `alertDialog`) — do not use `window.prompt`/`alert`/`confirm`. All three build
   on `modal.openModal()` and settle their promise on close/Escape/navigation.
@@ -624,7 +639,7 @@ the old defaults.
 
 - Plain ES modules under `webui/static/js/`; no bundler, no npm deps.
   `static/package.json` exists only to mark `"type": "module"` so node can run
-  the parser tests.
+  the JS tests.
 - `markdown.js` is split into a pure AST parser (`parse`/`parseInline` — no
   DOM, unit-tested under node:test via `tests/webui/markdown.test.mjs`) and a
   DOM renderer. Text is only ever inserted via `textContent`; link protocols
@@ -651,8 +666,8 @@ the old defaults.
   flaky.
 - Inject a `FakeRunner` (`research_runner=...`) instead of calling the real
   LLM; see `tests/test_research_api.py`.
-- The JS parser tests run via `pytest` → `node --test`; skipped when node is
-  absent.
+- The vanilla-JS tests (markdown parser + theme bootstrap) run via `pytest` →
+  `node --test`; skipped when node is absent.
 
 ---
 

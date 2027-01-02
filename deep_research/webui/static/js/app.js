@@ -21,6 +21,9 @@ const accountEl = document.getElementById("account");
 const sharedCount = document.getElementById("shared-count");
 const telemetryTags = document.getElementById("telemetry-tags");
 const telemetryMode = document.getElementById("telemetry-mode");
+// LCARS has extra frame chrome (clock, telemetry band, shared-count badge);
+// the original shell follows the OS colour scheme and keeps its own chrome.
+const isLcars = document.documentElement.dataset.uiTheme === "lcars";
 let authUser = null;
 // Increments whenever the session identity changes; guards late responses.
 let authEpoch = 0;
@@ -136,13 +139,21 @@ async function refreshAuth() {
 }
 
 function initTheme() {
-  // Light is the product default (LCARS mockups reviewed light-first); the
-  // toggle persists an explicit choice.
+  // LCARS is light-first; the original UI follows prefers-color-scheme until
+  // the user saves an explicit choice. The toggle persists that choice.
+  const root = document.documentElement;
   const saved = localStorage.getItem("dr-theme");
-  document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+  if (isLcars) {
+    root.dataset.theme = saved === "dark" ? "dark" : "light";
+  } else if (saved === "light" || saved === "dark") {
+    root.dataset.theme = saved;
+  }
   themeBtn.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
+    const isDark =
+      root.dataset.theme === "dark" ||
+      (!root.dataset.theme && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+    const next = isDark ? "light" : "dark";
+    root.dataset.theme = next;
     localStorage.setItem("dr-theme", next);
   });
 }
@@ -230,6 +241,7 @@ function setMode(me) {
 }
 
 function setNavActive(routeName) {
+  if (!isLcars) return;
   const shared = routeName === "shared" || routeName === "sharedReport";
   const sharedLink = document.getElementById("nav-shared");
   if (sharedLink) sharedLink.classList.toggle("nav-shared-active", shared);
@@ -238,6 +250,7 @@ function setNavActive(routeName) {
 // Header/band state that depends on auth + route. Anonymous share readers see
 // a capability notice instead of this library's — irrelevant — counts.
 function applyAuthChrome(routeName) {
+  if (!isLcars) return;
   if (newResearchBtn) newResearchBtn.hidden = authed === false;
   const searchWrap = document.querySelector(".search-wrap");
   if (searchWrap) searchWrap.hidden = authed === false;
@@ -250,6 +263,7 @@ function applyAuthChrome(routeName) {
 // Shared badge: how many reports are shared with this account. Signed-out and
 // single-user sessions never fetch (no 401 noise in the console).
 function refreshSharedCount() {
+  if (!isLcars || !sharedCount) return Promise.resolve();
   const sharedLink = document.getElementById("nav-shared");
   if (!authed || !authUser || authUser.auth_mode === "single_user") return Promise.resolve();
   const epoch = authEpoch;

@@ -9,7 +9,11 @@ Each page accepts `?theme=dark` (default) or `?theme=light`.
 
 Rendered review copies live in [`shots/`](shots/) (`<page>-<theme>.png`).
 
-> Status: **proposal only** — no application code has been changed yet.
+> Status: **implemented 2026-11-25, made opt-in 2027-01-02**. These mockups are
+> retained as the LCARS design record. The shipped web UI default is now the
+> original pre-LCARS theme; set `pdl.webui.theme: lcars` to use LCARS
+> (`static/index-lcars.html` + `static/styles-lcars.css`). See
+> [`../UI_RESTYLE.md`](../UI_RESTYLE.md).
 > Fonts are the same OFL typefaces as the source mockups (Saira / Saira Extra
 > Condensed / IBM Plex Mono), self-hosted in `fonts/`.
 
@@ -97,14 +101,14 @@ Dark theme: paper `#0E0F12`, screen `#16181D → #0F1114`, ink `#EDE7DF`.
 
 ---
 
-## 3 · Implementation path (for after approval)
+## 3 · Implementation path (historical; implemented 2026-11-25)
 
-1. **Tokens + base layer** — port `lcars.css` into `static/styles.css` as CSS
-   custom properties per `[data-theme]` (the app already has a theme toggle and
-   `localStorage` persistence — no JS change needed there).
+1. **Tokens + base layer** — port `lcars.css` into `static/styles-lcars.css` as
+   CSS custom properties per `[data-theme]` (the app already has a theme toggle
+   and `localStorage` persistence).
 2. **Chrome** — replace the current top bar/taskbar markup with the LCARS frame
-   (static markup in `index.html` + `views/taskbar.js` styling). Keep existing
-   IDs (`#global-search`, `#new-research`, `#account`, `#theme-toggle`,
+   (static markup in `index-lcars.html` + `views/taskbar.js` styling). Keep
+   existing IDs (`#global-search`, `#new-research`, `#account`, `#theme-toggle`,
    `#nav-shared`, `#stats`) so `app.js` bindings survive.
 3. **Components** — restyle existing class names (`.btn`, `.card`, `.panel`,
    `.modal`, `.chip`, `.badge`, `.pager-btn`, `.text-input`) rather than
@@ -130,7 +134,7 @@ Dark theme: paper `#0E0F12`, screen `#16181D → #0F1114`, ink `#EDE7DF`.
    bottom-band telemetry and consumed width). The bottom band's last segment
    carries `Shared <count>` (replacing the static `PDL` label); the old empty
    blue top-bar stub now shows the live local time.
-2. **Light first** — light is the product default; the toggle persists dark.
+2. **Light first** — light is the LCARS default; the toggle persists dark.
 3. **Real telemetry** — the bottom band shows live `reports · artifacts`,
    `tags`, auth mode and the PDL tag instead of LCARS filler strings.
 4. **SSO tab** — the `SSO · soon` slot stays in the access panel; the custom
@@ -141,5 +145,6 @@ Dark theme: paper `#0E0F12`, screen `#16181D → #0F1114`, ink `#EDE7DF`.
    into a horizontal nav bar, filters collapse into a compact strip, report
    columns stack, dialogs go full-width. See `shots/*-mobile.png`.
 
-The production implementation follows these decisions — see
-`docs/UI_RESTYLE.md`.
+The production implementation followed these decisions — see
+`docs/UI_RESTYLE.md`. The LCARS theme is now an explicit opt-in; the original
+theme is the default.

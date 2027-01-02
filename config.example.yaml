@@ -247,6 +247,11 @@ blog_search:
 pdl:
   enabled: true                          # archive artifacts by default
   root_dir: ".deep_research_library"     # path to library root
+  # Web UI presentation (docs/UI_RESTYLE.md). `original` is the shipped
+  # default; `lcars` opts into the private Kunle-workspace LCARS theme used by
+  # local integrations.
+  webui:
+    theme: original                      # "original" | "lcars"
   # Account/auth (defaults keep the legacy single-user behavior). For a
   # multi-user deployment behind the Kunle console, the guard asserts the
   # identity with a trusted header; nginx overwrites it and only the proxy IP

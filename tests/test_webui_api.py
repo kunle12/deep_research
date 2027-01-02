@@ -424,6 +424,11 @@ def test_index_and_static_assets(client):
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert "Deep Research Library" in r.text
+    # Default shell is the original (pre-LCARS) UI.
+    assert '<html lang="en" data-ui-theme="original">' in r.text
+    assert 'href="static/styles.css"' in r.text
+    assert 'href="static/styles-lcars.css"' not in r.text
+    assert 'src="static/js/theme-init.js"' in r.text
     # Relative asset paths keep the SPA mountable under a path prefix
     # (the console serves it at /research/).
     assert 'src="static/js/app.js"' in r.text
@@ -443,13 +448,14 @@ def test_index_and_static_assets(client):
     assert client.get("/static/missing.js").status_code == 404
 
 
-def test_ui_frame_contract(client):
-    """The static shell must keep the IDs app.js binds to (LCARS restyle).
+def test_original_ui_frame_contract(client):
+    """The default shell restores the pre-LCARS frame and stylesheet.
 
     A missing frame node silently disables the live counts or the
     theme/account wiring — assert the contract rather than the styling.
     """
     html = client.get("/").text
+    assert 'data-ui-theme="original"' in html
     for element_id in (
         "app",
         "global-search",
@@ -458,28 +464,69 @@ def test_ui_frame_contract(client):
         "new-research",
         "account",
         "nav-shared",
-        "shared-count",
-        "top-clock",
-        "telemetry-tags",
-        "telemetry-mode",
     ):
         assert f'id="{element_id}"' in html, f"missing #{element_id} in index.html"
 
     css = client.get("/static/styles.css").text
-    # Light-first: the default token block must not be gated behind dark.
-    assert "--paper: #F2ECE3" in css
+    assert "--bg: #f6f7f9" in css
     assert '[data-theme="dark"]' in css
-    # Self-hosted typefaces (CSP: default-src 'self').
-    assert "fonts/saira-var.woff2" in css
-    for name in (
-        "saira-var.woff2",
-        "saira-extra-condensed-300.woff2",
-        "saira-extra-condensed-400.woff2",
-        "ibm-plex-mono-400.woff2",
-        "ibm-plex-mono-500.woff2",
-    ):
-        r = client.get(f"/static/fonts/{name}")
-        assert r.status_code == 200, f"missing font {name}"
+    assert "prefers-color-scheme: dark" in css
+    assert "--paper: #F2ECE3" not in css
+    assert "fonts/saira-var.woff2" not in css
+    for lcars_id in ("shared-count", "top-clock", "telemetry-tags", "telemetry-mode"):
+        assert f'id="{lcars_id}"' not in html
+
+
+def test_lcars_ui_frame_contract(tmp_path: Path):
+    """`pdl.webui.theme: lcars` opts into the private workspace theme."""
+    root = tmp_path / "library"
+    root.mkdir()
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        f"pdl:\n  enabled: true\n  root_dir: {root}\n  storage:\n    backend: sqlite\n"
+        "  webui:\n    theme: lcars\n",
+        encoding="utf-8",
+    )
+    app = create_app(config_path=str(cfg), checkpoint_dir=tmp_path / "checkpoints")
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200
+        html = r.text
+        assert '<html lang="en" data-ui-theme="lcars">' in html
+        assert 'href="static/styles-lcars.css"' in html
+        assert 'href="static/styles.css"' not in html
+        for element_id in (
+            "app",
+            "global-search",
+            "theme-toggle",
+            "stats",
+            "new-research",
+            "account",
+            "nav-shared",
+            "shared-count",
+            "top-clock",
+            "telemetry-tags",
+            "telemetry-mode",
+        ):
+            assert f'id="{element_id}"' in html, f"missing #{element_id} in lcars shell"
+        assert client.head("/").status_code == 200
+
+        css = client.get("/static/styles-lcars.css").text
+        # Light-first: the default token block must not be gated behind dark.
+        assert "--paper: #F2ECE3" in css
+        assert '[data-theme="dark"]' in css
+        assert "fonts/saira-var.woff2" in css
+        assert "prefers-color-scheme: dark" not in css
+        # Self-hosted typefaces (CSP: default-src 'self').
+        for name in (
+            "saira-var.woff2",
+            "saira-extra-condensed-300.woff2",
+            "saira-extra-condensed-400.woff2",
+            "ibm-plex-mono-400.woff2",
+            "ibm-plex-mono-500.woff2",
+        ):
+            r = client.get(f"/static/fonts/{name}")
+            assert r.status_code == 200, f"missing font {name}"
 
 
 def test_security_headers(client):

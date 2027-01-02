@@ -16,6 +16,8 @@ import {
   resetPassword,
 } from "../api.js";
 
+const isLcars = document.documentElement.dataset.uiTheme === "lcars";
+
 function goLibrary() {
   document.dispatchEvent(new CustomEvent("dr:auth"));
   if (window.location.hash !== "#/") {
@@ -214,19 +216,24 @@ function renderLoginCard(card, mode, params) {
     }
   };
 
-  // Email is the active method; SSO ships in a later release (kept visible so
-  // the access panel already has its slot).
-  const tabs = el(
-    "div",
-    { class: "auth-tabs" },
-    el("span", { class: "auth-tab auth-tab-active", text: "Email" }),
-    el("span", {
-      class: "auth-tab",
-      text: "SSO · soon",
-      title: "Single sign-on arrives in a later release",
-    }),
-  );
-  card.append(title, tabs, form, alt);
+  // LCARS keeps its access-panel method slot; the original auth card has no
+  // tabs row.
+  card.append(title);
+  if (isLcars) {
+    card.append(
+      el(
+        "div",
+        { class: "auth-tabs" },
+        el("span", { class: "auth-tab auth-tab-active", text: "Email" }),
+        el("span", {
+          class: "auth-tab",
+          text: "SSO · soon",
+          title: "Single sign-on arrives in a later release",
+        }),
+      ),
+    );
+  }
+  card.append(form, alt);
   if (step === "verify") showVerify({ lockEmail: false });
   else showSignin();
 }

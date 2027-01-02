@@ -36,6 +36,12 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_CONFIG = "config.yaml"
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
+# The shell is selected by `pdl.webui.theme`; both shells share the JS modules
+# and theme-specific stylesheets under static/.
+_THEME_SHELLS = {
+    "original": "index.html",
+    "lcars": "index-lcars.html",
+}
 
 _CSP = (
     "default-src 'self'; "
@@ -118,6 +124,7 @@ def create_app(
         cfg: AgentTopConfig = AgentTopConfig.load_yaml(config_path)
         app.state.config = cfg
         app.state.auth_mode = cfg.pdl.auth.mode
+        app.state.ui_theme = cfg.pdl.webui.theme
         app.state.auth = None
         app.state.accounts_store = None
         store: AccountStore | None = None
@@ -179,6 +186,7 @@ def create_app(
     app.state.backend = backend
     app.state.config_path = config_path
     app.state.config = None
+    app.state.ui_theme = "original"
 
     def _library_for_user(user_id: str | None) -> tuple[str, str | None] | None:
         """(library_root, postgres_schema) for *user_id*; None = unresolvable."""
@@ -276,7 +284,9 @@ def create_app(
 
         @app.get("/", include_in_schema=False)
         async def index() -> FileResponse:
-            return FileResponse(_STATIC_DIR / "index.html", media_type="text/html")
+            theme = getattr(app.state, "ui_theme", "original")
+            shell = _THEME_SHELLS.get(theme, "index.html")
+            return FileResponse(_STATIC_DIR / shell, media_type="text/html")
 
         # HEAD is what the console's app-status probe sends. Starlette does not
         # add HEAD automatically for a GET route, and a 405 would paint the
