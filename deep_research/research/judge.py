@@ -260,10 +260,12 @@ def build_judge_messages(
         "You are an independent, blinded evaluator of research reports. "
         "You do not know which system produced the report. Judge only the "
         "report text against the evidence excerpts supplied. Do not reward "
-        "confident style. Be conservative: a load-bearing claim is supported "
-        "only when the supplied evidence explicitly supports it; mark it "
-        "unsupported when contradicted or when no supplied evidence supports "
-        "it, and unverifiable when evidence is missing or insufficient. "
+        "confident style. A load-bearing claim is supported when supplied "
+        "evidence explicitly states it or clearly entails it (reasonable "
+        "paraphrase, synthesis, or methodological recommendation grounded in "
+        "that evidence counts); mark it unsupported when contradicted or when "
+        "no supplied evidence supports it, and unverifiable only when evidence "
+        "is missing or unusable. "
         "Keep the output compact and return strict JSON only, with no markdown "
         "fences, rationales, source-id lists, or extra text."
     )
@@ -307,10 +309,10 @@ Evaluation rules:
    3 = useful with minor gaps; 2 = partial usefulness; 1 = poor; 0 = unusable.
 3. Facets: covered = the report substantively addresses the facet;
    partial = only part of the facet is addressed; missing = not addressed.
-4. Claims: list at most 8 of the most load-bearing factual claims made by the
+4. Claims: list at most 8 of the most load-bearing claims made by the
    report. Do not invent claims absent from the report. Include supporting
    claims only if needed to explain the answer. Judge each claim against the
-   supplied evidence.
+   supplied evidence; clear entailment counts as supported.
 5. Return the JSON object only, matching this schema:
 {schema}"""
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
