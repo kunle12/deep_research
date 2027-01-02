@@ -9,6 +9,7 @@ by default so judging does not share the generation model.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections import Counter
@@ -491,10 +492,17 @@ async def judge_report(
     parsed = parse_judgment(content)
     parsed["facets"] = _align_facets(task, parsed)
     usage = getattr(response, "usage", None)
+    selected = evidence_source_ids(result)
+    loaded = [source_texts[sid] for sid in selected if source_texts.get(sid)]
     parsed.update(
         {
             "model": endpoint.model,
             "finish_reason": finish_reason,
+            "evidence": {
+                "source_texts": len(loaded),
+                "source_chars": sum(len(text) for text in loaded),
+                "prompt_chars": sum(len(message.get("content", "")) for message in messages),
+            },
             "usage": {
                 "prompt_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
                 "completion_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
@@ -513,19 +521,29 @@ async def load_source_texts(
     if not source_store_root or not run_id:
         return {}
     try:
-        from deep_research.research.runtime import SourceStore
-
-        store = SourceStore(source_store_root, run_id)
+        root_path = Path(source_store_root).expanduser().resolve()
+        if not root_path.exists():
+            return {}
+        run_dirs = sorted(
+            path
+            for path in root_path.rglob(run_id)
+            if path.is_dir() and path.name == run_id
+        )
     except Exception:
         return {}
     texts: dict[str, str] = {}
     for source_id in source_ids:
-        try:
-            snapshot = await store.read_snapshot(source_id)
-        except Exception:
-            snapshot = None
-        if snapshot is not None:
-            texts[source_id] = snapshot.text
+        for run_dir in run_dirs:
+            path = (run_dir / "sources" / f"{source_id}.txt").resolve()
+            if not path.is_relative_to(root_path) or not path.exists():
+                continue
+            try:
+                texts[source_id] = await asyncio.to_thread(
+                    path.read_text, encoding="utf-8", errors="replace"
+                )
+            except Exception:
+                continue
+            break
     return texts
 
 

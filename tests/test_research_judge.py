@@ -219,6 +219,7 @@ async def test_judge_report_aligns_facets_and_records_usage() -> None:
     )
     assert judged["model"] == "deepseek-v4.1-flash"
     assert judged["usage"] == {"prompt_tokens": 120, "completion_tokens": 80}
+    assert judged["evidence"]["source_texts"] == 0
     assert [facet["facet"] for facet in judged["facets"]] == ["Facet A", "Facet B"]
     assert judged["facets"][0]["status"] == "missing"
     assert judged["facets"][1]["status"] == "covered"
@@ -324,3 +325,12 @@ async def test_load_source_texts_reads_selected_snapshots(tmp_path) -> None:
     await store.write_snapshot(source_id="src_a", text="snapshot A text")
     texts = await load_source_texts(tmp_path / "sources", run_id, ["src_a", "src_missing"])
     assert texts == {"src_a": "snapshot A text"}
+
+
+@pytest.mark.asyncio
+async def test_load_source_texts_finds_owner_scoped_run_dir(tmp_path) -> None:
+    run_id = "run_owner_test"
+    store = SourceStore(tmp_path / "sources", run_id, owner="library")
+    await store.write_snapshot(source_id="src_a", text="owner scoped snapshot")
+    texts = await load_source_texts(tmp_path / "sources", run_id, ["src_a"])
+    assert texts == {"src_a": "owner scoped snapshot"}
